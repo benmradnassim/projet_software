@@ -4,7 +4,26 @@ import { listDemandesRecuesCampagnes, traiterParticipationCampagne } from "../ca
 import { DEMANDES_RECUES, EVENEMENTS, MES_PARTICIPATIONS } from "./mockData";
 
 /* ---------- données de démo (VITE_DEMO=true) ---------- */
-const DEMO_USER = 1; // Nour Saada dans les données fictives
+const DEMO_USER = 1; // Nour Saada par défaut dans les données fictives
+const DEMO_ROLE_IDS = { citoyen: 1, organisateur: 2, admin: 3 };
+const DEMO_ROLE_NAMES = {
+  1: { nom: "Nour Saada", org: "" },
+  2: { nom: "Marwa Ltifi", org: "Main dans la Main" },
+  3: { nom: "Admin moubedra", org: "" },
+};
+
+function getCurrentDemoUser() {
+  let role = "citoyen";
+  try {
+    role = localStorage.getItem("moubedra.demoRole") || "citoyen";
+  } catch {
+    /* stockage indisponible */
+  }
+  const id = DEMO_ROLE_IDS[role] || DEMO_USER;
+  const info = DEMO_ROLE_NAMES[id] || DEMO_ROLE_NAMES[DEMO_USER];
+  return { id, role, ...info };
+}
+
 const COORDS_DEMO = { telephone: "+216 22 333 444", cin: "12345678", adresse: "12 rue Habib Bourguiba, Tunis" };
 const avecTitre = (p) => {
   const e = EVENEMENTS.find((x) => x.id === p.evenement);
@@ -24,22 +43,37 @@ let demoNextPartId = 5000;
 function nowIso() { return new Date().toISOString(); }
 
 function demoEventDetail(id) {
-  return demoEvents.find((e) => e.id === Number(id)) || null;
+  const e = demoEvents.find((item) => item.id === Number(id));
+  return e ? withDemoParticipation(e) : null;
 }
 
 function withDemoParticipation(event) {
-  // ma_participation is injected by caller context when needed
-  return event;
+  const u = getCurrentDemoUser();
+  const mine = demoParticipations.find(
+    (p) => p.evenement === event.id && p.utilisateur === u.id && p.statut !== "annulee"
+  );
+  return {
+    ...event,
+    ma_participation: mine
+      ? {
+          id: mine.id,
+          statut: mine.statut,
+          code_qr: mine.statut === "acceptee" ? mine.code_qr : null,
+          raison: mine.raison || "",
+        }
+      : null,
+  };
 }
 
 export async function listEvenements(params = {}) {
   if (IS_DEMO) {
-    let list = [...demoEvents];
+    let list = demoEvents.map(withDemoParticipation);
     if (params.search) {
       const q = params.search.toLowerCase();
       list = list.filter((e) => [e.titre, e.description, e.lieu, e.ville].some((v) => (v || "").toLowerCase().includes(q)));
     }
     if (params.statut) list = list.filter((e) => e.statut === params.statut);
+    if (params.ville) list = list.filter((e) => (e.ville || "").toLowerCase() === params.ville.toLowerCase());
     return list;
   }
   const data = await api.get("/evenements/", { params });
@@ -54,10 +88,11 @@ export async function getEvenement(id) {
 export async function createEvenement(formData) {
   if (IS_DEMO) {
     const obj = Object.fromEntries(formData.entries());
+    const u = getCurrentDemoUser();
     const event = {
       id: demoNextEventId++,
-      organisateur: obj.organisateur || null,
-      organisateur_nom: obj.organisateur_nom || "Organisateur démo",
+      organisateur: obj.organisateur ? Number(obj.organisateur) : u.id,
+      organisateur_nom: obj.organisateur_nom || u.org || u.nom || "Organisateur démo",
       campagne: obj.campagne || null,
       campagne_titre: null,
       titre: obj.titre || "",
@@ -105,7 +140,13 @@ export async function deleteEvenement(id) {
 
 export async function listParticipations(params = {}) {
   if (IS_DEMO) {
+    const u = getCurrentDemoUser();
     let list = [...demoParticipations];
+    if (params.perimetre === "mes") list = list.filter((p) => p.utilisateur === u.id);
+    if (params.perimetre === "recues") {
+      const myEventIds = new Set(demoEvents.filter((e) => Number(e.organisateur) === u.id).map((e) => e.id));
+      list = list.filter((p) => myEventIds.has(p.evenement) && p.utilisateur !== u.id);
+    }
     if (params.evenement) list = list.filter((p) => p.evenement === Number(params.evenement));
     if (params.statut) list = list.filter((p) => p.statut === params.statut);
     return list;
@@ -121,12 +162,17 @@ export async function getParticipation(id) {
 
 export async function createParticipation(payload) {
   if (IS_DEMO) {
+    const u = getCurrentDemoUser();
     const event = demoEventDetail(payload.evenement);
-    if (!event) throw new Error("événement introuvable.");
+    if (!event) throw new Error("Événement introuvable.");
+    const existing = demoParticipations.find(
+      (p) => p.evenement === Number(payload.evenement) && p.utilisateur === u.id && p.statut !== "annulee"
+    );
+    if (existing) throw new Error("Vous avez déjà une demande pour cet événement.");
     const p = {
       id: demoNextPartId++,
-      utilisateur: 1,
-      utilisateur_nom: "Utilisateur démo",
+      utilisateur: payload.utilisateur ?? u.id,
+      utilisateur_nom: payload.utilisateur_nom ?? u.nom,
       evenement: Number(payload.evenement),
       evenement_titre: event.titre,
       evenement_date: event.date_evenement,
@@ -212,7 +258,7 @@ async function avecEvenement(p) {
 /** Mes demandes de participation aux événements (celles que j'ai envoyées). */
 export async function listMesParticipations() {
   const rows = IS_DEMO
-    ? demoParticipations.filter((p) => p.utilisateur === DEMO_USER)
+    ? demoParticipations.filter((p) => p.utilisateur === getCurrentDemoUser().id)
     : await listParticipations({ perimetre: "mes" });
   return Promise.all(rows.map(avecEvenement));
 }
@@ -234,7 +280,7 @@ export async function modifierParticipation(id, data) {
  */
 export async function listDemandesRecues(params = {}) {
   const evenements = IS_DEMO
-    ? demoParticipations.filter((p) => p.utilisateur !== DEMO_USER && p.statut === "en_attente" && (!params.evenement || p.evenement === Number(params.evenement)))
+    ? demoParticipations.filter((p) => p.utilisateur !== getCurrentDemoUser().id && p.statut === "en_attente" && (!params.evenement || p.evenement === Number(params.evenement)))
     : await listParticipations({ statut: "en_attente", perimetre: "recues", ...(params.evenement ? { evenement: params.evenement } : {}) });
   const [ev, camp] = await Promise.all([
     Promise.all(evenements.map(avecEvenement)),
@@ -247,4 +293,196 @@ export async function listDemandesRecues(params = {}) {
 export function deciderDemande(id, decision, type = "evenement") {
   if (type === "campagne") return traiterParticipationCampagne(id, decision);
   return traiterParticipation(id, decision === "acceptee" ? "accepter" : "refuser");
+}
+
+/* ---------- Tableaux de bord métier (sans IA) ---------- */
+const TYPE_LABELS = {
+  benevole: "Bénévole",
+  don_materiel: "Don matériel",
+  accompagnement: "Accompagnement",
+  autre: "Autre",
+};
+
+const pct = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 0);
+
+/** Statistiques de participation pour « Mes événements ». */
+export async function getParticipantDashboard() {
+  if (!IS_DEMO) return api.get("/evenements/dashboard-participant/");
+
+  const u = getCurrentDemoUser();
+  const actives = demoParticipations.filter((p) => p.utilisateur === u.id && p.statut !== "annulee");
+  const eventById = new Map(demoEvents.map((e) => [e.id, e]));
+  const acceptees = actives.filter((p) => p.statut === "acceptee");
+  const enAttente = actives.filter((p) => p.statut === "en_attente");
+  const refusees = actives.filter((p) => p.statut === "refusee");
+
+  const aVenir = acceptees.filter((p) => {
+    const st = eventById.get(p.evenement)?.statut;
+    return st !== "termine" && st !== "annule";
+  });
+  const termines = acceptees.filter((p) => eventById.get(p.evenement)?.statut === "termine");
+  const now = Date.now();
+  const in7d = now + 7 * 86400000;
+  const cetteSemaine = aVenir.filter((p) => {
+    const ts = eventById.get(p.evenement)?.date_evenement
+      ? new Date(eventById.get(p.evenement).date_evenement).getTime()
+      : 0;
+    return ts >= now && ts <= in7d;
+  });
+
+  const typeMap = new Map();
+  const cityMap = new Map();
+  actives.forEach((p) => {
+    const t = p.type || "benevole";
+    typeMap.set(t, (typeMap.get(t) || 0) + 1);
+    const ville = (eventById.get(p.evenement)?.ville || "Non précisée").trim() || "Non précisée";
+    cityMap.set(ville, (cityMap.get(ville) || 0) + 1);
+  });
+
+  const par_type = Object.entries(TYPE_LABELS)
+    .map(([type, label]) => ({ type, label, count: typeMap.get(type) || 0 }))
+    .filter((x) => x.count > 0);
+
+  const par_ville = [...cityMap.entries()]
+    .map(([ville, count]) => ({ ville, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  const alertes = [];
+  if (enAttente.length) {
+    alertes.push({ ton: "wait", message: `${enAttente.length} demande(s) en attente de validation par les organisateurs.` });
+  }
+  if (aVenir.length) {
+    alertes.push({ ton: "ok", message: `${aVenir.length} événement(s) à venir confirmé(s) avec QR code disponible.` });
+  }
+  if (refusees.length) {
+    alertes.push({ ton: "no", message: `${refusees.length} demande(s) refusée(s) sur des événements complets ou clôturés.` });
+  }
+  if (!actives.length) {
+    alertes.push({ ton: "info", message: "Aucune participation active pour le moment. Explorez l'onglet Découvrir." });
+  }
+
+  const evenements = actives
+    .map((p) => {
+      const ev = eventById.get(p.evenement) || {};
+      const typeCode = p.type || "benevole";
+      return {
+        id: p.evenement,
+        participation_id: p.id,
+        titre: ev.titre || p.evenement_titre || `Événement #${p.evenement}`,
+        ville: ev.ville || "",
+        date_evenement: ev.date_evenement || p.evenement_date || null,
+        date_demande: p.date_demande || ev.date_evenement || null,
+        evenement_statut: ev.statut || "planifie",
+        statut: p.statut,
+        type: typeCode,
+        type_label: TYPE_LABELS[typeCode] || typeCode,
+        raison: p.raison || "",
+      };
+    })
+    .sort((a, b) => new Date(b.date_evenement || 0) - new Date(a.date_evenement || 0));
+
+  return {
+    total: actives.length,
+    acceptees: acceptees.length,
+    en_attente: enAttente.length,
+    refusees: refusees.length,
+    a_venir: aVenir.length,
+    cette_semaine: cetteSemaine.length,
+    termines: termines.length,
+    taux_acceptation: pct(acceptees.length, acceptees.length + refusees.length),
+    par_type,
+    par_ville,
+    evenements,
+    alertes,
+  };
+}
+
+/** Statistiques métier pour l'espace « Organisateur ». */
+export async function getOrganizerDashboard() {
+  if (!IS_DEMO) return api.get("/evenements/dashboard-organisateur/");
+
+  const u = getCurrentDemoUser();
+  const mine = demoEvents.filter((e) => Number(e.organisateur) === u.id);
+  const myIds = new Set(mine.map((e) => e.id));
+  const actifs = mine.filter((e) => e.statut !== "annule");
+
+  const reqs = demoParticipations.filter((p) => myIds.has(p.evenement) && p.utilisateur !== u.id && p.statut !== "annulee");
+  const enAttente = reqs.filter((p) => p.statut === "en_attente");
+  const acceptees = reqs.filter((p) => p.statut === "acceptee");
+  const refusees = reqs.filter((p) => p.statut === "refusee");
+
+  const capaciteTotale = actifs.reduce((s, e) => s + Number(e.capacite || 0), 0);
+  const participantsAcceptes = actifs.reduce((s, e) => s + Number(e.nb_participants || 0), 0);
+
+  const typeMap = new Map();
+  reqs.forEach((p) => {
+    const t = p.type || "benevole";
+    typeMap.set(t, (typeMap.get(t) || 0) + 1);
+  });
+  const par_type = Object.entries(TYPE_LABELS)
+    .map(([type, label]) => ({ type, label, count: typeMap.get(type) || 0 }))
+    .filter((x) => x.count > 0);
+
+  const top_evenements = actifs
+    .slice()
+    .sort((a, b) => (b.nb_participants || 0) - (a.nb_participants || 0))
+    .slice(0, 6)
+    .map((e) => ({
+      id: e.id,
+      titre: e.titre,
+      ville: e.ville || "",
+      statut: e.statut,
+      date_evenement: e.date_evenement,
+      nb_participants: e.nb_participants || 0,
+      capacite: e.capacite || 0,
+      taux_remplissage: pct(e.nb_participants || 0, e.capacite || 0),
+      en_attente: enAttente.filter((p) => p.evenement === e.id).length,
+    }));
+
+  const now = Date.now();
+  const in7d = now + 7 * 86400000;
+  const presqueComplets = actifs.filter((e) => e.statut === "planifie" && pct(e.nb_participants || 0, e.capacite || 0) >= 80);
+  const aPromouvoir = actifs.filter((e) => {
+    const ts = e.date_evenement ? new Date(e.date_evenement).getTime() : 0;
+    return e.statut === "planifie" && ts >= now && ts <= in7d && pct(e.nb_participants || 0, e.capacite || 0) < 50;
+  });
+
+  const alertes = [];
+  if (enAttente.length) {
+    alertes.push({ ton: "wait", message: `${enAttente.length} demande(s) en attente de votre réponse.` });
+  }
+  if (presqueComplets.length) {
+    alertes.push({ ton: "ok", message: `${presqueComplets.length} événement(s) presque complet(s) (80 % ou plus des places prises).` });
+  }
+  if (aPromouvoir.length) {
+    alertes.push({ ton: "info", message: `${aPromouvoir.length} événement(s) dans moins de 7 jours avec encore beaucoup de places libres.` });
+  }
+  if (!mine.length) {
+    alertes.push({ ton: "info", message: "Créez votre premier événement pour suivre les inscriptions et les places disponibles." });
+  }
+
+  const planifies = mine.filter((e) => e.statut === "planifie").length;
+  const complets = mine.filter((e) => e.statut === "complet").length;
+
+  return {
+    total_evenements: mine.length,
+    planifies,
+    complets,
+    annules: mine.filter((e) => e.statut === "annule").length,
+    termines: mine.filter((e) => e.statut === "termine").length,
+    evenements_actifs: planifies + complets,
+    capacite_totale: capaciteTotale,
+    participants_acceptes: participantsAcceptes,
+    taux_remplissage: pct(participantsAcceptes, capaciteTotale),
+    demandes_en_attente: enAttente.length,
+    demandes_acceptees: acceptees.length,
+    demandes_refusees: refusees.length,
+    taux_acceptation: pct(acceptees.length, acceptees.length + refusees.length),
+    presque_complets: presqueComplets.length,
+    a_promouvoir: aPromouvoir.length,
+    par_type,
+    top_evenements,
+    alertes,
+  };
 }

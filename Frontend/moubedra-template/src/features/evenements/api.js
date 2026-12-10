@@ -1,6 +1,11 @@
 import { api, IS_DEMO, unwrapList } from "../../lib/api";
 import { ago } from "../../lib/mock";
-import { listDemandesRecuesCampagnes, traiterParticipationCampagne } from "../campagnes";
+import {
+  listDemandesRecuesCampagnes,
+  listPresencesCampagnes,
+  traiterParticipationCampagne,
+  verifyParticipationQrCampagne,
+} from "../campagnes";
 import { DEMANDES_RECUES, EVENEMENTS, MES_PARTICIPATIONS } from "./mockData";
 
 /* ---------- données de démo (VITE_DEMO=true) ---------- */
@@ -185,10 +190,44 @@ export async function getParticipationQrCode(id) {
 export async function verifyParticipationQr(code_qr) {
   if (IS_DEMO) {
     const p = demoParticipations.find((x) => String(x.code_qr) === String(code_qr));
-    if (!p) return { valide: false, detail: "Code QR introuvable." };
-    return { valide: true, participation: p, message: `Présence confirmée pour ${p.utilisateur_nom}` };
+    if (!p) return verifyParticipationQrCampagne(code_qr);
+    if (p.statut !== "acceptee") return { valide: false, detail: "Cette participation n'est pas acceptée." };
+    if (p.date_arrivee) return { valide: false, detail: "La présence de ce participant a déjà été enregistrée." };
+    p.date_arrivee = nowIso();
+    p.presence_validee = true;
+    return {
+      valide: true,
+      participation: { ...p },
+      date_arrivee: p.date_arrivee,
+      message: `Présence confirmée pour ${p.utilisateur_nom}`,
+    };
   }
-  return api.post("/participations/evenements/verify-qr/", { code_qr });
+  try {
+    return await api.post("/participations/evenements/verify-qr/", { code_qr });
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    return verifyParticipationQrCampagne(code_qr);
+  }
+}
+
+export async function listPresenceHistory(params = {}) {
+  const [evenements, campagnes] = await Promise.all([
+    listPresencesEvenements(params),
+    params.evenement ? Promise.resolve([]) : listPresencesCampagnes(params.campagne ? { campagne: params.campagne } : {}),
+  ]);
+  return [...evenements, ...campagnes].sort((a, b) => new Date(b.date_arrivee) - new Date(a.date_arrivee));
+}
+
+async function listPresencesEvenements(params = {}) {
+  if (IS_DEMO) {
+    return Promise.all(demoParticipations
+      .filter((p) => p.date_arrivee && (!params.evenement || p.evenement === Number(params.evenement)))
+      .map(avecEvenement));
+  }
+  const data = await api.get("/participations/evenements/presences/", {
+    params: { perimetre: "recues", ...(params.evenement ? { evenement: params.evenement } : {}) },
+  });
+  return Promise.all(unwrapList(data).map(avecEvenement));
 }
 
 export function resetDemoEvents() {
@@ -229,16 +268,24 @@ export async function modifierParticipation(id, data) {
 }
 
 /**
- * Organisateur : demandes en attente reçues sur ses événements et ses campagnes.
+ * Organisateur : demandes reçues sur ses événements et ses campagnes.
  * params.evenement : limite aux demandes d'un événement (les campagnes sont alors exclues).
  */
 export async function listDemandesRecues(params = {}) {
   const evenements = IS_DEMO
-    ? demoParticipations.filter((p) => p.utilisateur !== DEMO_USER && p.statut === "en_attente" && (!params.evenement || p.evenement === Number(params.evenement)))
-    : await listParticipations({ statut: "en_attente", perimetre: "recues", ...(params.evenement ? { evenement: params.evenement } : {}) });
+    ? demoParticipations
+      .filter((p) => p.utilisateur !== DEMO_USER && (!params.statut || p.statut === params.statut))
+      .filter((p) => !params.evenement || p.evenement === Number(params.evenement))
+      .filter((p) => !params.date_demande__date__gte || p.date_demande.slice(0, 10) >= params.date_demande__date__gte)
+      .filter((p) => !params.date_demande__date__lte || p.date_demande.slice(0, 10) <= params.date_demande__date__lte)
+    : await listParticipations({
+      ...params,
+      perimetre: "recues",
+      ...(params.evenement ? { evenement: params.evenement } : {}),
+    });
   const [ev, camp] = await Promise.all([
     Promise.all(evenements.map(avecEvenement)),
-    params.evenement ? [] : listDemandesRecuesCampagnes(),
+    params.evenement ? [] : listDemandesRecuesCampagnes(params),
   ]);
   return [...ev, ...camp].map((row) => ({ ...row, id_liste: `${row.type_liste}-${row.id}` }));
 }

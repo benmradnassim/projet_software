@@ -52,6 +52,7 @@ class Utilisateur(AbstractUser):
     nom_organisation = models.CharField(max_length=200, blank=True)
     date_validation = models.DateField(null=True, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.UTILISATEUR)
+    points = models.PositiveIntegerField(default=0)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]

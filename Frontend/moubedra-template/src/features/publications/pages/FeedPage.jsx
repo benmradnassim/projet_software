@@ -184,7 +184,7 @@ export default function FeedPage() {
             />
           ) : visible.length ? (
             visible.map((p, i) => (
-              <PostCard key={p.id} post={p} gone={gone.has(p.id)} fresh={fresh.has(p.id)} enterDelay={Math.min(i, 3) * 0.08} onDelete={() => remove(p)} />
+              <PostCard key={p.id} post={p} gone={gone.has(p.id)} fresh={fresh.has(p.id)} enterDelay={Math.min(i, 3) * 0.08} onDelete={() => remove(p)} onUpdated={(maj) => setData((list) => list.map((x) => (x.id === maj.id ? maj : x)))} />
             ))
           ) : (
             <EmptyState image="fil" title="Rien ici pour le moment" text="Aucune publication dans cette catégorie. Revenez bientôt !" />

@@ -7,6 +7,7 @@
  *   PATCH  /api/publications/<id>/                      modifier (US 7.3)
  *   DELETE /api/publications/<id>/                      supprimer (US 7.4 ; admin : US 7.10)
  *   POST / DELETE /api/publications/<id>/like/          Merci (US 7.9)
+ *   POST   /api/publications/<id>/voter/                vote à une question
  *   POST   /api/publications/verifier/                  verdict IA pendant la saisie (US 7.6)
  *   GET    /api/commentaires/?publication=<id>          commentaires ; POST / PATCH / DELETE (US 7.5, 7.7, 7.8, 7.11)
  *   GET    /api/publications/moderation/                file de modération (admin)
@@ -16,6 +17,7 @@
 import { IS_DEMO, api, unwrapList } from '../../lib/api';
 import { initials } from '../../lib/format';
 import { ago, mockError, mockResponse, nextId } from '../../lib/mock';
+import { listCampagnes } from '../campagnes';
 import { FILE_MODERATION, FILTRES, PUBLICATIONS, PUBLICATION_ENTRANTE, RAIL, TYPES, TYPES_COMPOSER } from './mockData';
 
 let publications = [...PUBLICATIONS];
@@ -36,6 +38,7 @@ const SOUS_TITRE_ROLE = { organisateur: 'Organisateur', admin: 'Équipe Moubedra
 /** Ajoute les champs d'affichage absents du serializer (initiales, sous-titre, badge vérifié, détails de carte). */
 export const publicationVersUI = (p) => ({
   ...p,
+  image: p.photo || p.image,
   auteur_initiales: p.auteur_initiales ?? initials(p.auteur_nom || ''),
   auteur_verifie: p.auteur_verifie ?? p.auteur_role === 'organisateur',
   auteur_sous_titre: p.auteur_sous_titre ?? [p.auteur_organisation || SOUS_TITRE_ROLE[p.auteur_role], p.auteur_ville].filter(Boolean).join(' · '),
@@ -69,29 +72,35 @@ export async function listApercuCommunaute() {
 }
 
 /**
- * Ajouter une publication (US 7.1). payload : { type, contenu, titre?, campagne?, auteur }
+ * Ajouter une publication (US 7.1). payload :
+ *   { type, contenu, titre?, campagne? (objet), photo? (File), options? et duree? (jours) pour une question, auteur }
  * Renvoie la publication ; `statut` vaut 'en_attente' si la modération IA veut la revoir.
  * Contenu bloqué par l'IA : ApiError (400) avec `fields.contenu`.
  */
-export async function creerPublication({ type, contenu, titre = '', campagne = null, auteur }) {
+export async function creerPublication({ type, contenu, titre = '', campagne = null, photo = null, options = ['Oui', 'Non'], duree = 7, auteur }) {
   if (IS_DEMO) {
     const base = {
       id: nextId(), auteur: auteur.id, auteur_nom: auteur.nom_complet, auteur_initiales: auteur.initiales, auteur_couleur: auteur.couleur,
       auteur_verifie: auteur.role === 'organisateur', auteur_sous_titre: auteur.sous_titre, date_creation: new Date().toISOString(),
-      statut: 'publiee', image: '', titre, nb_like: 0, nb_commentaire: 0, mine: true, campagne: null, score_toxicite: null,
+      statut: 'publiee', image: photo ? URL.createObjectURL(photo) : '', titre, nb_like: 0, nb_commentaire: 0, mine: true, campagne: campagne?.id ?? null, campagne_titre: campagne?.titre ?? null, score_toxicite: null,
     };
     const p =
       type === 'poll'
-        ? { ...base, type, titre: contenu, contenu: '', details: { options: [['Oui', 0], ['Non', 0]], votes: 0, fin: 'se termine dans 7 jours' } }
+        ? { ...base, type, titre: contenu, contenu: '', details: { options: options.map((o) => [o, 0]), votes: 0, date_fin: new Date(Date.now() + duree * 86400000).toISOString() } }
         : type === 'thanks'
-          ? { ...base, type, contenu, details: { destinataire: 'la communauté' } }
+          ? { ...base, type, contenu, details: { destinataire: campagne?.titre || 'la communauté' } }
           : { ...base, type, contenu, details: null };
     publications = [p, ...publications];
     return mockResponse(p, 900);
   }
   // Une question (sondage) est portée par le titre.
-  const body = type === 'poll' ? { type, titre: contenu, contenu: '' } : { type, titre, contenu };
-  return publicationVersUI(await api.post('/publications/', { ...body, campagne }));
+  const body = type === 'poll' ? { type, titre: contenu, contenu: '', options, duree_jours: duree } : { type, titre, contenu };
+  if (campagne) body.campagne = campagne.id;
+  if (!photo) return publicationVersUI(await api.post('/publications/', body));
+  const form = new FormData();
+  Object.entries(body).forEach(([k, v]) => [].concat(v).forEach((x) => form.append(k, x)));
+  form.append('photo', photo);
+  return publicationVersUI(await api.post('/publications/', form));
 }
 
 /** Modifier sa publication (US 7.3). patch : { contenu?, titre? } */
@@ -120,10 +129,33 @@ export async function basculerMerci(publicationId, actif) {
   return actif ? api.post(url) : api.delete(url);
 }
 
-/** Vote dans un sondage (UI : pas de modèle côté back). */
-export function voter(publicationId, option) {
-  // TODO(API): pas encore de modèle « sondage » côté back
-  return mockResponse({ publication: publicationId, option }, 100);
+/** Vote à une question (un seul par personne). Renvoie les détails du sondage à jour. */
+export async function voter(publicationId, option) {
+  if (!IS_DEMO) return api.post(`/publications/${publicationId}/voter/`, { option });
+  const d = publications.find((p) => p.id === publicationId)?.details;
+  if (!d) return mockError('Publication introuvable.');
+  const votes = d.votes + 1;
+  const options = d.options.map(([label, pct], i) => [label, Math.round((100 * ((pct * d.votes) / 100 + (i === option ? 1 : 0))) / votes)]);
+  const details = { ...d, options, votes, mon_vote: option };
+  publications = publications.map((p) => (p.id === publicationId ? { ...p, details } : p));
+  return mockResponse(details, 100);
+}
+
+/** Campagnes en cours que l'on peut lier à une publication. */
+export async function listCampagnesALier() {
+  let liste = [];
+  if (IS_DEMO) {
+    liste = await listCampagnes();
+  } else {
+    let page = 1;
+    let data;
+    do {
+      data = await api.get('/campagnes/', { params: { page } });
+      liste = liste.concat(unwrapList(data));
+      page += 1;
+    } while (data?.next);
+  }
+  return liste.filter((c) => c.statut === 'en_cours');
 }
 
 /**

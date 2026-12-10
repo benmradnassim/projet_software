@@ -203,3 +203,17 @@
 .pc-edit { padding: 0 20px 16px; }
 .pc-edit textarea.inp3 { height: 110px; }
 .pc-edit .cmt-actions { margin-top: 10px; }
+
+/* ===== photo, campagne liée et question ===== */
+.comp-photo { position: relative; width: max-content; max-width: 100%; margin-top: 12px; }
+.comp-photo img { display: block; max-width: 100%; max-height: 220px; border-radius: 14px; }
+.comp-photo button { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #1f2c40cc; color: #fff; }
+.comp-camp { margin: 12px 0 0; }
+.comp-camp button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
+.comp-poll { border: 0; padding: 0; margin: 4px 0 12px; min-width: 0; }
+.comp-poll .rep { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.comp-poll .rep .inp3 { flex: 1; min-width: 0; height: 44px; }
+.camp-list { margin-top: 12px; max-height: 340px; overflow: auto; }
+.camp-list .mini { width: 100%; text-align: left; }
+a.linkcamp:hover { text-decoration: underline; }
+.pc-photo { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 14px; margin-top: 12px; }

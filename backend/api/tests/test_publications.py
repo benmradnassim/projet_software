@@ -1,7 +1,15 @@
 """Tests du module « Gestion des publications » (feature 7) : au moins un test par user story."""
+import io
+import tempfile
+from unittest import SkipTest, mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import SimpleTestCase, override_settings
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from api.components.publication import moderation
 from api.models import Campagne, Commentaire, Like, Publication, Utilisateur
 
 MDP = "MotDePasse-Solide-2026"
@@ -27,8 +35,19 @@ def resultats(response):
     return response.data["results"] if isinstance(response.data, dict) else response.data
 
 
+FAUX_SCORES = {"connard": 0.95, "fdp": 0.9, "idiot": 0.5}
+
+
+def faux_modele(textes):
+    """Remplace le modèle d'IA dans les tests de flux : rapide, sans téléchargement, déterministe."""
+    return [max((s for mot, s in FAUX_SCORES.items() if mot in t.lower()), default=0.02) for t in textes]
+
+
 class Base(APITestCase):
     def setUp(self):
+        patcher = mock.patch.object(moderation, "probabilites_toxicite", side_effect=faux_modele)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.citoyen = creer("citoyen@test.tn")
         self.autre = creer("autre@test.tn")
         self.organisateur = creer("orga@test.tn", Utilisateur.Role.ORGANISATEUR)
@@ -254,10 +273,18 @@ class ModerationIATests(Base):
         r = self.client.post(PUBLICATIONS, {"contenu": "Envoyez directement au RIB suivant"}, format="json")
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_detection_insensible_aux_accents_et_majuscules(self):
+    def test_score_du_modele_enregistre(self):
         self.en_tant_que(self.citoyen)
-        r = self.client.post(PUBLICATIONS, {"contenu": "Ce sont des VOLEURS et des ESCROCS"}, format="json")
-        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post(PUBLICATIONS, {"contenu": "Belle collecte ce matin"}, format="json")
+        self.assertEqual(r.data["statut"], "publiee")
+        self.assertEqual(r.data["score_toxicite"], 0.02)
+
+    def test_modele_indisponible_tout_part_en_revue(self):
+        self.en_tant_que(self.citoyen)
+        with mock.patch.object(moderation, "probabilites_toxicite", side_effect=moderation.ModeleIndisponible("absent")):
+            r = self.client.post(PUBLICATIONS, {"contenu": "Belle collecte ce matin"}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r.data["statut"], "en_attente")
 
     def test_contenu_douteux_mis_en_attente(self):
         self.en_tant_que(self.citoyen)
@@ -267,17 +294,6 @@ class ModerationIATests(Base):
         self.assertGreaterEqual(r.data["score_toxicite"], 0.3)
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(pub(r.data["id"])).status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_pluriel_et_feminin_detectes(self):
-        self.en_tant_que(self.citoyen)
-        for texte in ("bande de connards", "quelle connarde", "des idiotes"):
-            r = self.client.post(PUBLICATIONS, {"contenu": texte}, format="json")
-            self.assertNotEqual(r.data.get("statut"), "publiee", texte)
-
-    def test_pas_de_faux_positif_sur_un_mot_contenant_un_terme(self):
-        self.en_tant_que(self.citoyen)
-        r = self.client.post(PUBLICATIONS, {"contenu": "Nous avons ramassé des tributs de fleurs"}, format="json")
-        self.assertEqual(r.data["statut"], "publiee")
 
     def test_modification_toxique_bloquee(self):
         self.en_tant_que(self.citoyen)
@@ -307,7 +323,7 @@ class ModerationIATests(Base):
         self.assertEqual(self.client.post(url, {"texte": "Quel idiot"}, format="json").data["verdict"], "revue")
         r = self.client.post(url, {"texte": "connard"}, format="json")
         self.assertEqual(r.data["verdict"], "bloque")
-        self.assertEqual(r.data["motif"], "Insulte")
+        self.assertEqual(r.data["motif"], moderation.MOTIF_TOXICITE)
         self.assertEqual(Publication.objects.count(), 1)
 
     def test_file_reservee_aux_admins(self):
@@ -364,3 +380,130 @@ class LikeTests(Base):
         like = Like.objects.create(publication=self.publication, utilisateur=self.autre)
         self.en_tant_que(self.citoyen)
         self.assertEqual(self.client.delete(f"{LIKES}{like.id}/").status_code, status.HTTP_403_FORBIDDEN)
+
+
+class ModeleIAReelTests(SimpleTestCase):
+    """US 7.6 avec le vrai modèle (ignoré si torch/transformers ou le modèle ne sont pas installés)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        try:
+            moderation._charger_classifieur()
+        except moderation.ModeleIndisponible as exc:
+            raise SkipTest(f"modèle de modération indisponible : {exc}")
+
+    def verdict(self, texte):
+        a = moderation.analyser_contenu(texte)
+        return "bloque" if a.bloque else "revue" if a.a_revoir else "ok"
+
+    def test_insultes_et_menaces_bloquees(self):
+        for texte in ("Espèce de connard", "Fils de pute", "va te faire foutre", "Je vais te tuer", "Tu es stupide"):
+            self.assertEqual(self.verdict(texte), "bloque", texte)
+
+    def test_variantes_d_ecriture_detectees(self):
+        for texte in ("c0nnard", "con nard", "connnnard"):
+            self.assertNotEqual(self.verdict(texte), "ok", texte)
+
+    def test_pas_de_faux_positif(self):
+        for texte in ("Merci à tous les bénévoles !", "Le conseil municipal organise un concert pour la collecte",
+                      "On a tué le temps en attendant le camion de dons", "Je ne suis pas d'accord avec cette décision"):
+            self.assertEqual(self.verdict(texte), "ok", texte)
+
+    def test_arnaque_detectee_par_la_regle_metier(self):
+        self.assertEqual(self.verdict("Envoyez directement au RIB suivant"), "bloque")
+        self.assertEqual(self.verdict("Je vous donne mon RIB en message privé"), "revue")
+
+    def test_mots_surlignes_pour_l_admin(self):
+        self.assertIn("connard", moderation.mots_toxiques("Merci mais espèce de connard"))
+        self.assertEqual(moderation.mots_toxiques("Merci à tous les bénévoles"), [])
+
+
+class PhotoTests(Base):
+    """Photo jointe à une publication"""
+
+    def setUp(self):
+        super().setUp()
+        dossier = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(dossier.cleanup)
+        reglage = override_settings(MEDIA_ROOT=dossier.name)
+        reglage.enable()
+        self.addCleanup(reglage.disable)
+        self.en_tant_que(self.citoyen)
+
+    def envoyer(self, format_="PNG", nom="photo.png"):
+        tampon = io.BytesIO()
+        Image.new("RGB", (4, 4), "red").save(tampon, format_)
+        return self.client.post(
+            PUBLICATIONS, {"contenu": "Belle photo", "type": "story", "photo": SimpleUploadedFile(nom, tampon.getvalue())}, format="multipart",
+        )
+
+    def test_photo_enregistree_puis_supprimee(self):
+        r = self.envoyer()
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertIn("/media/publications/", r.data["photo"])
+        p = Publication.objects.get(pk=r.data["id"])
+        stockage, nom = p.photo.storage, p.photo.name
+        self.assertTrue(stockage.exists(nom))
+        self.client.delete(pub(p.id))
+        self.assertFalse(stockage.exists(nom))
+
+    def test_fichier_non_image_refuse(self):
+        r = self.client.post(PUBLICATIONS, {"contenu": "x", "photo": SimpleUploadedFile("a.png", b"pas une image")}, format="multipart")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("photo", r.data)
+
+    def test_format_et_taille_controles(self):
+        self.assertIn("photo", self.envoyer("GIF", "a.gif").data)
+        with mock.patch("api.serializers.publication.PHOTO_TAILLE_MAX", 10):
+            r = self.envoyer()
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class SondageTests(Base):
+    """Publications de type Question"""
+
+    def setUp(self):
+        super().setUp()
+        self.en_tant_que(self.citoyen)
+
+    def creer(self, **extra):
+        return self.client.post(PUBLICATIONS, {"titre": "On fait quoi ?", "type": "poll", "options": ["A", "B", "C"], **extra}, format="json")
+
+    def test_creation_vote_et_resultats(self):
+        r = self.creer(duree_jours=3)
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r.data["details"]["options"], [["A", 0], ["B", 0], ["C", 0]])
+        url = pub(r.data["id"], "voter/")
+        self.assertEqual(self.client.post(url, {"option": 1}, format="json").data["mon_vote"], 1)
+        self.en_tant_que(self.autre)
+        v = self.client.post(url, {"option": 0}, format="json").data
+        self.assertEqual((v["options"], v["votes"], v["mon_vote"]), ([["A", 50], ["B", 50], ["C", 0]], 2, 0))
+        # second vote : le premier est conservé
+        v = self.client.post(url, {"option": 2}, format="json").data
+        self.assertEqual((v["votes"], v["mon_vote"]), (2, 0))
+
+    def test_votes_invalides(self):
+        pk = self.creer().data["id"]
+        for option in (3, -1, "1", None, True):
+            self.assertEqual(self.client.post(pub(pk, "voter/"), {"option": option}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(pub(self.publication.id, "voter/"), {"option": 0}, format="json").status_code, 400)
+        p = Publication.objects.get(pk=pk)
+        p.details["date_fin"] = "2020-01-01T00:00:00+00:00"
+        p.save()
+        self.assertEqual(self.client.post(pub(pk, "voter/"), {"option": 0}, format="json").status_code, 400)
+        self.en_tant_que(None)
+        self.assertEqual(self.client.post(pub(pk, "voter/"), {"option": 0}, format="json").status_code, 401)
+
+    def test_options_invalides(self):
+        for options in (["A"], ["A", "a"], ["A", ""], list("ABCDE")):
+            r = self.creer(options=options)
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("options", r.data)
+
+    def test_options_moderees(self):
+        self.assertEqual(self.creer(options=["Oui", "connard"]).status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sondage_en_multipart(self):
+        r = self.client.post(PUBLICATIONS, {"titre": "Q ?", "type": "poll", "options": ["A", "B"]}, format="multipart")
+        self.assertEqual([o[0] for o in r.data["details"]["options"]], ["A", "B"])

@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Lock, Megaphone, Send, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
+import { Image, Lock, Megaphone, Plus, Send, ShieldAlert, ShieldCheck, ShieldX, X } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
-import { Avatar, Button, Icon, useToast } from '../../../design/components';
+import { Avatar, Button, Icon, Select, useToast } from '../../../design/components';
 import { creerPublication, getTypesComposer, verifierTexte } from '../api';
+import CampaignPicker from './CampaignPicker';
 
 const TYPES = getTypesComposer();
 const MAX = 500;
+const MAX_QUESTION = 200; // une question est enregistrée dans le titre
+const MAX_REPONSES = 4;
+const PHOTO_MAX = 5 * 1024 * 1024;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
  * Zone de publication : choix du type (types organisateur verrouillés pour les citoyens),
- * compteur de caractères, vérification IA simulée, envoi.
+ * photo, campagne liée, réponses d'une question, vérification IA, envoi.
  */
 export default function Composer({ onPublished }) {
   const { user, role } = useAuth();
@@ -19,6 +24,13 @@ export default function Composer({ onPublished }) {
   const [ai, setAi] = useState(null); // null | 'checking' | { verdict: 'ok' | 'revue' | 'bloque', motif }
   const [erreur, setErreur] = useState('');
   const [state, setState] = useState('idle'); // idle | sending | done
+  const [photo, setPhoto] = useState(null); // { file, url }
+  const [campagne, setCampagne] = useState(null);
+  const [choixCampagne, setChoixCampagne] = useState(false);
+  const [reponses, setReponses] = useState(['', '']);
+  const [duree, setDuree] = useState(7);
+  const fileRef = useRef(null);
+  const max = type === 'poll' ? MAX_QUESTION : MAX;
   const taRef = useRef(null);
   const aiTimer = useRef();
   const aiAbort = useRef();
@@ -33,9 +45,24 @@ export default function Composer({ onPublished }) {
     [],
   );
 
+  // libère l'aperçu quand la photo change
+  useEffect(() => () => photo && URL.revokeObjectURL(photo.url), [photo]);
+
+  const choisirPhoto = (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // permet de rechoisir le même fichier
+    if (!file) return;
+    if (!PHOTO_TYPES.includes(file.type)) setErreur('Formats acceptés : JPG, PNG ou WebP.');
+    else if (file.size > PHOTO_MAX) setErreur('La photo ne doit pas dépasser 5 Mo.');
+    else {
+      setErreur('');
+      setPhoto({ file, url: URL.createObjectURL(file) });
+    }
+  };
+
   // US 7.6 : vérification IA côté serveur, 600 ms après la dernière frappe
   const onChange = (e) => {
-    const v = e.target.value.slice(0, MAX);
+    const v = e.target.value.slice(0, max);
     setText(v);
     setErreur('');
     clearTimeout(aiTimer.current);
@@ -71,12 +98,31 @@ export default function Composer({ onPublished }) {
       taRef.current?.focus();
       return;
     }
+    const options = reponses.map((r) => r.trim()).filter(Boolean);
+    if (type === 'poll') {
+      const probleme =
+        contenu.length > MAX_QUESTION
+          ? `Une question ne peut pas dépasser ${MAX_QUESTION} caractères.`
+          : options.length < 2
+            ? 'Proposez au moins deux réponses.'
+            : new Set(options.map((o) => o.toLowerCase())).size !== options.length
+              ? 'Chaque réponse doit être différente.'
+              : '';
+      if (probleme) {
+        setErreur(probleme);
+        return;
+      }
+    }
     setState('sending');
     setErreur('');
     try {
       const p = await creerPublication({
         type,
         contenu,
+        photo: photo?.file,
+        campagne,
+        options,
+        duree,
         auteur: { ...user, initiales: user.nom_complet.split(' ').map((w) => w[0]).join('').slice(0, 2) },
       });
       if (p.statut === 'en_attente') {
@@ -85,11 +131,15 @@ export default function Composer({ onPublished }) {
         onPublished?.(p);
       }
       setText('');
+      setPhoto(null);
+      setCampagne(null);
+      setReponses(['', '']);
+      setDuree(7);
       setAi(null);
       setState('done');
       setTimeout(() => setState('idle'), 1400);
     } catch (err) {
-      setErreur(err?.fields?.contenu || err?.fields?.type || err?.message || 'Publication impossible pour le moment.');
+      setErreur(err?.fields?.contenu || err?.message || 'Publication impossible pour le moment.');
       setState('idle');
     }
   };
@@ -108,7 +158,7 @@ export default function Composer({ onPublished }) {
             value={text}
             onChange={onChange}
             placeholder={current.placeholder}
-            maxLength={MAX}
+            maxLength={max}
             aria-invalid={!!erreur || undefined}
             aria-describedby={erreur ? 'composer-err' : undefined}
           />
@@ -119,6 +169,63 @@ export default function Composer({ onPublished }) {
           )}
         </div>
       </div>
+      {photo && (
+        <div className="comp-photo">
+          <img src={photo.url} alt="Aperçu de votre photo" />
+          <button type="button" onClick={() => setPhoto(null)} aria-label="Retirer la photo">
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {campagne && (
+        <span className="linkcamp comp-camp">
+          <Megaphone size={14} aria-hidden="true" /> {campagne.titre}
+          <button type="button" onClick={() => setCampagne(null)} aria-label="Retirer la campagne liée">
+            <X size={14} aria-hidden="true" />
+          </button>
+        </span>
+      )}
+      {type === 'poll' && (
+        <fieldset className="comp-poll">
+          <legend className="lbl">Réponses proposées</legend>
+          {reponses.map((r, i) => (
+            <div className="rep" key={i}>
+              <input
+                className="inp3"
+                aria-label={`Réponse ${i + 1}`}
+                placeholder={`Réponse ${i + 1}`}
+                maxLength={80}
+                value={r}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setErreur('');
+                  setReponses((l) => l.map((x, j) => (j === i ? v : x)));
+                }}
+              />
+              {reponses.length > 2 && (
+                <button type="button" className="tool" aria-label={`Retirer la réponse ${i + 1}`} onClick={() => setReponses((l) => l.filter((_, j) => j !== i))}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ))}
+          <div className="rep">
+            {reponses.length < MAX_REPONSES && (
+              <button type="button" className="tool" onClick={() => setReponses((l) => [...l, ''])}>
+                <Plus size={16} aria-hidden="true" /> Ajouter une réponse
+              </button>
+            )}
+            <Select
+              label="Durée du sondage"
+              hideLabel
+              size="sm"
+              value={duree}
+              onChange={(e) => setDuree(Number(e.target.value))}
+              options={[1, 3, 7, 14].map((n) => ({ value: n, label: `Pendant ${n} jour${n > 1 ? 's' : ''}` }))}
+            />
+          </div>
+        </fieldset>
+      )}
       <div className="ctypes" role="group" aria-label="Type de publication">
         {TYPES.map((t) => {
           const locked = t.organisateur && !canOrganize;
@@ -143,14 +250,15 @@ export default function Composer({ onPublished }) {
         })}
       </div>
       <div className="tools">
-        <button type="button" className="tool" onClick={() => toast('Ajout de photo : bientôt disponible')}>
-          <Image size={16} aria-hidden="true" /> Photo
+        <input ref={fileRef} type="file" accept={PHOTO_TYPES.join(',')} hidden onChange={choisirPhoto} />
+        <button type="button" className="tool" onClick={() => fileRef.current.click()}>
+          <Image size={16} aria-hidden="true" /> {photo ? 'Changer la photo' : 'Photo'}
         </button>
-        <button type="button" className="tool" onClick={() => toast('Lien vers une campagne : bientôt disponible')}>
-          <Megaphone size={16} aria-hidden="true" /> Lier une campagne
+        <button type="button" className="tool" onClick={() => setChoixCampagne(true)}>
+          <Megaphone size={16} aria-hidden="true" /> {campagne ? 'Changer de campagne' : 'Lier une campagne'}
         </button>
         <span className="count" aria-live="polite">
-          {text.length} / {MAX}
+          {text.length} / {max}
         </span>
         <Button
           variant="navy"
@@ -164,6 +272,14 @@ export default function Composer({ onPublished }) {
           {state === 'done' ? '✓ Publié' : 'Publier'}
         </Button>
       </div>
+      <CampaignPicker
+        open={choixCampagne}
+        onClose={() => setChoixCampagne(false)}
+        onPick={(c) => {
+          setCampagne(c);
+          setChoixCampagne(false);
+        }}
+      />
       <div className="ai" aria-live="polite">
         {ai === 'checking' && (
           <>

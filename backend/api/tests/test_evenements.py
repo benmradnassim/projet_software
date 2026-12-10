@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from datetime import timedelta
 from io import BytesIO
 
@@ -278,3 +278,62 @@ class EvenementSpecTests(APITestCase):
         self.assertEqual(ids("mes"), {envoyee.id})
         self.assertEqual(ids("recues"), {recue.id})
         self.assertEqual(ids(""), {envoyee.id, recue.id})
+
+    def test_dashboards_participant_et_organisateur(self):
+        """Les tableaux de bord agrègent les statistiques métier sans IA et vérifient les rôles."""
+        autre_ev = Evenement.objects.create(
+            organisateur=self.other_organisateur,
+            titre="Event terminé",
+            description="d",
+            date_evenement=timezone.now() - timedelta(days=5),
+            lieu="Sfax",
+            ville="Sfax",
+            capacite=10,
+            statut=Evenement.Statut.TERMINE,
+        )
+        DemandeParticipationEvenement.objects.create(
+            utilisateur=self.citoyen,
+            evenement=self.event,
+            statut=DemandeParticipationEvenement.Statut.ACCEPTEE,
+            **PARTICIPANT,
+        )
+        DemandeParticipationEvenement.objects.create(
+            utilisateur=self.autre_citoyen,
+            evenement=self.event,
+            statut=DemandeParticipationEvenement.Statut.EN_ATTENTE,
+            **PARTICIPANT,
+        )
+        DemandeParticipationEvenement.objects.create(
+            utilisateur=self.citoyen,
+            evenement=autre_ev,
+            statut=DemandeParticipationEvenement.Statut.REFUSEE,
+            **PARTICIPANT,
+        )
+
+        # Citizen dashboard
+        self.client.force_authenticate(self.citoyen)
+        res_cit = self.client.get("/api/evenements/dashboard-participant/")
+        self.assertEqual(res_cit.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_cit.data["total"], 2)
+        self.assertEqual(res_cit.data["acceptees"], 1)
+        self.assertEqual(res_cit.data["refusees"], 1)
+        self.assertEqual(res_cit.data["taux_acceptation"], 50)
+        self.assertIn("cette_semaine", res_cit.data)
+        self.assertIn("a_venir", res_cit.data)
+
+        # Citizen cannot access organizer dashboard
+        res_forbidden = self.client.get("/api/evenements/dashboard-organisateur/")
+        self.assertEqual(res_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Organizer dashboard
+        self.client.force_authenticate(self.organisateur)
+        res_org = self.client.get("/api/evenements/dashboard-organisateur/")
+        self.assertEqual(res_org.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_org.data["total_evenements"], 1)
+        self.assertEqual(res_org.data["participants_acceptes"], 1)
+        self.assertEqual(res_org.data["capacite_totale"], 2)
+        self.assertEqual(res_org.data["taux_remplissage"], 50)
+        self.assertEqual(res_org.data["demandes_en_attente"], 1)
+        self.assertIn("evenements_actifs", res_org.data)
+        self.assertIn("presque_complets", res_org.data)
+        self.assertIn("a_promouvoir", res_org.data)

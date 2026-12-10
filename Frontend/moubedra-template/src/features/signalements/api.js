@@ -2,8 +2,11 @@
  * API du module Signalements.
  *
  * Backend :
+ *   GET    /api/signalements/mes/
+ *   GET    /api/signalements/sur-mes-contenus/
  *   GET    /api/signalements/
  *   POST   /api/signalements/
+ *   POST   /api/signalements/<id>/reponse/
  *   PATCH  /api/signalements/<id>/traiter/
  *   DELETE /api/signalements/<id>/
  *
@@ -54,6 +57,7 @@ function versUI(s) {
 
     a_traiter: s.statut === 'en_attente' || s.statut === 'en_cours',
     reponse: s.reponse || '',
+    reponse_organisateur: s.reponse_organisateur || '',
     resultat: resultat[s.statut] || '',
     quand: date && !Number.isNaN(date.getTime())
       ? date.toLocaleDateString('fr-FR')
@@ -70,14 +74,13 @@ function versUI(s) {
 
 /**
  * Liste les signalements de l'utilisateur connecté.
- * Le backend filtre automatiquement selon l'utilisateur connecté.
  */
 export async function listMesSignalements() {
   if (IS_DEMO) {
     return mockResponse(MES_SIGNALEMENTS);
   }
 
-  const data = await api.get('/signalements/');
+  const data = await api.get('/signalements/mes/');
   return unwrapList(data).map(versUI);
 }
 
@@ -118,15 +121,42 @@ export async function creerSignalement(payload) {
   return versUI(data);
 }
 
+/**
+ * Annule un signalement (uniquement s'il est « en attente »).
+ */
+export async function annulerSignalement(id) {
+  if (IS_DEMO) {
+    return mockResponse({ id }, 200);
+  }
+
+  await api.delete(`/signalements/${id}/`);
+  return { id };
+}
+
 /* ---------- Organisateur ---------- */
 
+/**
+ * Signalements portant sur les contenus de l'organisateur.
+ */
 export async function listSignalementsOrganisateur() {
   if (IS_DEMO) {
     return mockResponse(SIGNALEMENTS_ORGANISATEUR);
   }
 
-  const data = await api.get('/signalements/');
+  const data = await api.get('/signalements/sur-mes-contenus/');
   return unwrapList(data).map(versUI);
+}
+
+/**
+ * Réponse de l'organisateur à la modération.
+ */
+export async function repondreSignalement(id, message) {
+  if (IS_DEMO) {
+    return mockResponse({ id, reponse_organisateur: message }, 300);
+  }
+
+  const data = await api.post(`/signalements/${id}/reponse/`, { message });
+  return versUI(data);
 }
 
 /* ---------- Administrateur ---------- */

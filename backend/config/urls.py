@@ -31,7 +31,7 @@ router.register("participations/campagnes", DemandeParticipationCampagneViewSet)
 router.register("participations/evenements", DemandeParticipationEvenementViewSet)
 router.register("demandes-organisateur", DemandeOrganisateurViewSet)
 router.register("signalements", SignalementViewSet, basename="signalement")
-
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),

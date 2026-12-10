@@ -44,6 +44,14 @@ Les routes CRUD sont disponibles sous `/api/` : `campagnes`, `evenements`, `publ
 
 Les rôles et permissions sont vérifiés côté API : seuls les organisateurs gèrent leurs campagnes et événements, les citoyens ne voient que leurs dons et participations, et le traitement des signalements ou demandes d'organisateur est réservé aux administrateurs. Le navigateur ne doit jamais décider seul de ces permissions. Les participations en attente sont modifiables; une participation annulée peut être soumise à nouveau. Les actions dédiées sont `POST /api/participations/campagnes/{id}/traiter/`, `POST /api/participations/evenements/{id}/traiter/`, `POST /api/participations/campagnes/{id}/annuler/`, `POST /api/participations/evenements/{id}/annuler/`, `POST /api/demandes-organisateur/{id}/traiter/`, `POST /api/signalements/{id}/traiter/` et `POST /api/dons/{id}/verifier/`. Le traitement de don met à jour le montant collecté de la campagne une seule fois par confirmation.
 
+### Recherche et vérification des dons
+
+`GET /api/dons/` accepte les filtres `statut`, `mode_paiement`, `campagne`, `date_debut`, `date_fin`, `montant_min`, `montant_max` et `search`. La recherche porte sur la référence du paiement, le nom ou l'adresse du donateur, le titre de la campagne et sa catégorie. Les dons matériels utilisent `/api/dons-materiels/` avec les filtres `statut`, `campagne`, `date_debut`, `date_fin`, `quantite_min`, `quantite_max` et `search`. Les organisateurs ne voient que les dons liés à leurs campagnes.
+
+Avant de confirmer un don en attente, l'organisateur examine les informations affichées et appelle `POST /api/dons/{id}/verifier/` ou `POST /api/dons-materiels/{id}/verifier/` avec `{"conforme": true, "commentaire": "Informations contrôlées."}`. Une vérification non conforme est refusée; la date, l'organisateur et la note de vérification sont conservés. Une confirmation répétée répond `409 Conflict` et n'ajoute pas une deuxième fois le montant à la campagne.
+
+Les nouveaux formulaires proposent « Don libre — affectation automatique » sans remplacer la campagne choisie explicitement. Les dons automatiques sont affectés aux campagnes en cours, non expirées, dont l'objectif financier ou les besoins matériels ont assez de capacité restante, par échéance la plus proche. Les dons qui ne correspondent à aucune campagne restent en attente; leur affectation est réessayée à l'arrivée d'un autre don ou à la publication d'une campagne.
+
 ### Pointage QR et historique des présences
 
 Une participation acceptée dispose d'un QR personnel récupérable uniquement par son participant :

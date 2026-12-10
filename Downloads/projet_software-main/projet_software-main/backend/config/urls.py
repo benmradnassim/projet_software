@@ -13,6 +13,7 @@ from api.views import (
     DemandeParticipationCampagneViewSet,
     DemandeParticipationEvenementViewSet,
     DonViewSet,
+    DonMaterielViewSet,
     EvenementViewSet,
     LikeViewSet,
     PublicationViewSet,
@@ -29,6 +30,7 @@ router.register("publications", PublicationViewSet)
 router.register("commentaires", CommentaireViewSet)
 router.register("likes", LikeViewSet)
 router.register("dons", DonViewSet)
+router.register("dons-materiels", DonMaterielViewSet)
 router.register("participations/campagnes", DemandeParticipationCampagneViewSet)
 router.register("participations/evenements", DemandeParticipationEvenementViewSet)
 router.register("demandes-organisateur", DemandeOrganisateurViewSet)

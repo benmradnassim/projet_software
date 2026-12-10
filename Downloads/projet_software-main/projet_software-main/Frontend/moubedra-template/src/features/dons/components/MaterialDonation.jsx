@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowRight, CalendarDays, CalendarPlus, CircleCheck, Info, PackageCheck, Store, Truck } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
-import { Breadcrumb, Button, Chip, StepsBar, confetti, useToast } from '../../../design/components';
+import { Breadcrumb, Button, Chip, StepsBar, Toggle, confetti, useToast } from '../../../design/components';
 import { dateParts } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { NeedsList } from '../../campagnes';
@@ -24,6 +24,7 @@ export default function MaterialDonation({ campagne: c, besoins, initial = [] })
   const [qty, setQty] = useState(() => besoins.items.map((_, k) => initial[k] || 0));
   const [etat, setEtat] = useState('Neuf');
   const [how, setHow] = useState('point');
+  const [affectationAutomatique, setAffectationAutomatique] = useState(false);
   const [slot, setSlot] = useState('Sam. 28 nov.');
   const [sending, setSending] = useState(false);
   const [don, setDon] = useState(null);
@@ -40,12 +41,28 @@ export default function MaterialDonation({ campagne: c, besoins, initial = [] })
 
   const confirm = async () => {
     setSending(true);
-    // TODO(API): pas encore de modèle « don matériel » — voir features/dons/api.js (creerDonMateriel)
-    const d = await creerDonMateriel({ campagne: c.id, quantites: qty, etat, remise: how, creneau: slot });
-    setDon(d);
-    setSending(false);
-    setSt(3);
-    setTimeout(() => confetti(okRef.current), 300);
+    try {
+      const articles = besoins.items
+        .map((item, index) => ({ article: item.libelle, quantite: qty[index] }))
+        .filter((line) => line.quantite > 0);
+      const d = await creerDonMateriel({
+        campagne: c.id,
+        quantites: qty,
+        articles,
+        besoins: besoins.items,
+        etat,
+        remise: how,
+        creneau: slot,
+        affectation_automatique: affectationAutomatique,
+      });
+      setDon(d);
+      setSt(3);
+      setTimeout(() => confetti(okRef.current), 300);
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer le don matériel.');
+    } finally {
+      setSending(false);
+    }
   };
 
   const lignes = besoins.items.map((it, k) => (qty[k] ? [it.libelle, qty[k]] : null)).filter(Boolean);
@@ -79,6 +96,9 @@ export default function MaterialDonation({ campagne: c, besoins, initial = [] })
                   <CircleCheck size={16} aria-hidden="true" />
                   <span>Acceptés : articles propres et complets. Refusés : articles abîmés, sans étiquette de taille pour les vêtements.</span>
                 </div>
+                <Toggle checked={affectationAutomatique} onChange={setAffectationAutomatique}>
+                  Don libre : affecter automatiquement aux campagnes prioritaires qui recherchent ces articles
+                </Toggle>
                 <Button
                   size="wide"
                   iconRight={ArrowRight}
@@ -145,8 +165,13 @@ export default function MaterialDonation({ campagne: c, besoins, initial = [] })
                 </div>
                 <h2 style={{ fontSize: 30 }}>Merci {user.prenom || user.first_name} !</h2>
                 <p style={{ color: 'var(--muted)', marginTop: 6 }}>
-                  {how === 'post' ? 'Les instructions d’envoi arrivent par e-mail.' : 'Montrez ce code au moment du dépôt : l’association le scanne pour confirmer la réception.'}
+                  {affectationAutomatique && !don.campagne
+                    ? `${don.affectation_message} Le don reste en attente d’une campagne ayant ces besoins.`
+                    : how === 'post' ? 'Les instructions d’envoi arrivent par e-mail.' : 'Montrez ce code au moment du dépôt : l’association le scanne pour confirmer la réception.'}
                 </p>
+                {affectationAutomatique && don.affectation_message && (
+                  <p className="impact3" role="status">{don.affectation_message}</p>
+                )}
                 <div className="ok-row">
                   {how !== 'post' && (
                     <span className="qr">
@@ -155,9 +180,10 @@ export default function MaterialDonation({ campagne: c, besoins, initial = [] })
                   )}
                   <div className="receipt">
                     <div className="li3">
-                      <span>Code de dépôt</span>
-                      <b>{don.code}</b>
+                      <span>{affectationAutomatique ? 'Campagne affectée' : 'Code de dépôt'}</span>
+                      <b>{affectationAutomatique ? don.campagne_titre || 'En attente d’affectation' : don.code}</b>
                     </div>
+                    {affectationAutomatique && <div className="li3"><span>Code de dépôt</span><b>{don.code}</b></div>}
                     {lignes.map(([l, q]) => (
                       <div className="li3" key={l}>
                         <span>{l}</span>
@@ -193,9 +219,9 @@ export default function MaterialDonation({ campagne: c, besoins, initial = [] })
           <div className="panel don-side">
             <img src={c.image} alt="" style={{ objectPosition: c.image_position, height: 140 }} />
             <span className="eyebrow" style={{ display: 'block', marginTop: 14 }}>
-              Votre don matériel pour
+              {affectationAutomatique ? 'Affectation des articles' : 'Votre don matériel pour'}
             </span>
-            <h3 style={{ marginBottom: 10 }}>{c.titre}</h3>
+            <h3 style={{ marginBottom: 10 }}>{affectationAutomatique ? 'Don matériel libre' : c.titre}</h3>
             <div aria-live="polite">
               {lignes.map(([l, q]) => (
                 <div className="li3" key={l}>

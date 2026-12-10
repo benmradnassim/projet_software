@@ -82,7 +82,7 @@ export default function MyDonationsPage() {
                     <div className="gw">
                       <h4>{label(m)}</h4>
                       <small>
-                        {c?.titre} · {REMISES[m.remise]}
+                        {c?.titre || m.campagne_titre || (m.affectation_automatique ? 'Affectation en attente' : 'Don libre')} · {REMISES[m.remise]}
                       </small>
                       <div style={{ maxWidth: 420, marginTop: 6 }}>
                         <MaterialProgress etape={m.etape} />

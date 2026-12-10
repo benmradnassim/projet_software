@@ -54,7 +54,7 @@ Comptes de test créés par `python manage.py seed_demo` : `nour.saada@example.t
 | Rôle | Tableau de bord | À voir |
 |---|---|---|
 | Citoyen | `/espace` | campagnes, don en argent et en matériel, événements + QR code, mes dons, fil |
-| Organisateur | `/organisateur` | mes campagnes, assistant de création, demandes, dons reçus, mode jour J |
+| Organisateur | `/organisateur` | mes campagnes, assistant de création, demandes, dons reçus avec filtres, recherche, vérification et exports PDF/CSV, mode jour J |
 | Admin | `/admin` | utilisateurs, demandes organisateur, revue des campagnes, modération IA, signalements |
 
 Les actions sont simulées en mémoire. Un rechargement de la page remet les données fictives à zéro.

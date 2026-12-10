@@ -11,7 +11,7 @@ from .evenement import EvenementSerializer
 from .publication import PublicationSerializer
 from .commentaire import CommentaireSerializer
 from .like import LikeSerializer
-from .don import DonSerializer
+from .don import DonMaterielSerializer, DonSerializer
 from .participation_campagne import DemandeParticipationCampagneSerializer
 from .participation_evenement import DemandeParticipationEvenementSerializer
 from .demande_organisateur import DemandeOrganisateurSerializer

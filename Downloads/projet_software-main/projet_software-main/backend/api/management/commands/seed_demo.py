@@ -123,6 +123,22 @@ class Command(BaseCommand):
                 campaign.save(update_fields=fields_to_update)
             campaigns.append(campaign)
             created_campaigns += int(created)
+        default_needs = [
+            [["Cartables", "60"], ["Trousses complètes", "80"], ["Cahiers (lot de 5)", "200"]],
+            [["Couffins alimentaires", "120"], ["Briques de lait", "400"], ["Sacs de semoule 5 kg", "80"]],
+            [["Sacs-poubelle 100 L", "300"], ["Paires de gants", "150"], ["Pinces de ramassage", "40"]],
+            [["Sachets de graines", "100"], ["Outils de jardin", "30"], ["Arrosoirs", "20"]],
+            [["Livres jeunesse", "800"], ["Coussins de lecture", "40"], ["Étagères", "10"]],
+            [["Jeux de société", "25"], ["Couvertures", "40"], ["Paquets de thé", "60"]],
+            [["Couvertures", "120"], ["Kits d’hygiène", "80"]],
+            [["Vélos", "35"], ["Casques", "35"]],
+            [["Paquets de thé", "60"], ["Jeux de société", "25"]],
+            [["Tensiomètres", "6"], ["Kits de premiers secours", "20"]],
+        ]
+        for campaign, needs in zip(campaigns, default_needs):
+            if not campaign.besoins:
+                campaign.besoins = needs
+                campaign.save(update_fields=["besoins"])
         counts["campagnes"] = created_campaigns
 
         events_data = [

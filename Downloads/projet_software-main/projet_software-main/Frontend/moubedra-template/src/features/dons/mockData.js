@@ -32,11 +32,11 @@ export const DONATEURS_CAMPAGNE = [
 
 /** Dons reçus par l'organisatrice. */
 export const DONS_RECUS = [
-  { id: 41, donateur_nom: 'Sana K.', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', montant: '100.000', mode_paiement: 'carte', statut: 'confirme' },
-  { id: 42, donateur_nom: 'Anonyme', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', montant: '50.000', mode_paiement: 'carte', statut: 'confirme' },
-  { id: 43, donateur_nom: 'Nour S.', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', montant: '20.000', mode_paiement: 'd17', statut: 'en_attente' },
-  { id: 44, donateur_nom: 'Rim M.', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', montant: '35.000', mode_paiement: 'd17', statut: 'en_attente' },
-  { id: 45, donateur_nom: 'Youssef B.', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', montant: '200.000', mode_paiement: 'virement', statut: 'confirme' },
+  { id: 41, donateur_nom: 'Sana K.', donateur_email: 'sana@example.tn', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', montant: '100.000', date_don: '2026-12-10T09:30:00+01:00', mode_paiement: 'carte', statut: 'confirme', reference_paiement: 'MBD-2026-041' },
+  { id: 42, donateur_nom: 'Anonyme', donateur_email: '', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', montant: '50.000', date_don: '2026-12-09T14:00:00+01:00', mode_paiement: 'carte', statut: 'confirme', reference_paiement: 'MBD-2026-042' },
+  { id: 43, donateur_nom: 'Nour S.', donateur_email: 'nour@example.tn', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', montant: '20.000', date_don: '2026-12-08T11:15:00+01:00', mode_paiement: 'd17', statut: 'en_attente', reference_paiement: 'D17-2026-043' },
+  { id: 44, donateur_nom: 'Rim M.', donateur_email: 'rim@example.tn', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', montant: '35.000', date_don: '2026-12-07T16:45:00+01:00', mode_paiement: 'd17', statut: 'en_attente', reference_paiement: 'D17-2026-044' },
+  { id: 45, donateur_nom: 'Youssef B.', donateur_email: 'youssef@example.tn', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', montant: '200.000', date_don: '2026-12-06T08:20:00+01:00', mode_paiement: 'virement', statut: 'confirme', reference_paiement: 'VIR-2026-045' },
 ];
 
 export const RESUME_DONS_RECUS = { collecte: 14230, d17_a_verifier: 2, articles_recus: 195, depots_attendus: 3 };
@@ -49,9 +49,9 @@ export const MES_DONS_MATERIELS = [{ id: 51, campagne: 1, quantites: [1, 1, 0], 
 
 /** Dépôts attendus par l'organisatrice (UI). */
 export const DEPOTS_ATTENDUS = [
-  { id: 61, donateur_nom: 'Nour S.', articles: '1 cartable, 1 trousse', quand: 'Sam. 28 nov.', code: 'MAT-SFX-0482' },
-  { id: 62, donateur_nom: 'Karim T.', articles: '5 lots de cahiers', quand: 'Ven. 27 nov.', code: 'MAT-SFX-0479' },
-  { id: 63, donateur_nom: 'Amel H.', articles: '2 cartables', quand: 'À l’événement', code: 'MAT-SFX-0477' },
+  { id: 61, donateur_nom: 'Nour S.', articles: '1 cartable, 1 trousse', quand: 'Sam. 28 nov.', date_depot: '2026-12-13', code: 'MAT-SFX-0482', reference: 'MAT-SFX-0482', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', quantite: 2, recu: false },
+  { id: 62, donateur_nom: 'Karim T.', articles: '5 lots de cahiers', quand: 'Ven. 27 nov.', date_depot: '2026-12-12', code: 'MAT-SFX-0479', reference: 'MAT-SFX-0479', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', quantite: 5, recu: false },
+  { id: 63, donateur_nom: 'Amel H.', articles: '2 cartables', quand: 'À l’événement', date_depot: '2026-12-14', code: 'MAT-SFX-0477', reference: 'MAT-SFX-0477', campagne: 1, campagne_titre: 'Un cartable pour chaque rêve', categorie: 'Éducation', quantite: 2, recu: false },
 ];
 
 /** Créneaux de dépôt proposés au point de collecte (UI). */

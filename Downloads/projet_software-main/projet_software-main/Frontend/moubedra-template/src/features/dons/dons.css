@@ -22,6 +22,22 @@
 .ok-row { display: flex; justify-content: center; margin-top: 16px; gap: 24px; align-items: center; flex-wrap: wrap; }
 .ok-row .receipt { margin: 0; min-width: 260px; }
 
+.don-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.don-search { position: relative; }
+.don-search > svg { position: absolute; right: 12px; bottom: 12px; color: var(--muted); pointer-events: none; }
+.don-search input { padding-right: 38px; }
+.don-filter-field { display: grid; gap: 7px; color: var(--navy); font-size: 13px; font-weight: 700; }
+.don-category { display: block; color: var(--muted); margin-top: 3px; }
+.don-empty { padding: 18px; color: var(--muted); list-style: none; }
+.don-verification { display: grid; gap: 16px; }
+.don-verification dl { display: grid; gap: 10px; margin: 0; }
+.don-verification dl > div { display: grid; grid-template-columns: minmax(135px, .7fr) 1.3fr; gap: 12px; }
+.don-verification dt { color: var(--muted); }
+.don-verification dd { margin: 0; color: var(--navy); font-weight: 700; overflow-wrap: anywhere; }
+.don-confirm-check { display: flex; align-items: flex-start; gap: 10px; line-height: 1.5; color: var(--navy); }
+.don-confirm-check input { margin-top: 4px; accent-color: var(--navy); flex: none; }
+
 @media (max-width: 760px) {
   .pm2, .amts4 { grid-template-columns: 1fr 1fr; }
+  .don-verification dl > div { grid-template-columns: 1fr; gap: 3px; }
 }

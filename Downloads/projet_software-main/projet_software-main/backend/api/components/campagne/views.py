@@ -10,6 +10,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 
 from api.models import Campagne
+from api.components.don.affectation import affecter_dons_en_attente
 from api.serializers.campagne import CampagnePhotoSerializer, CampagneSerializer
 from api.components.campagne.permissions import CampagnePermission
 
@@ -109,6 +110,7 @@ class CampagneViewSet(viewsets.ModelViewSet):
 
         campagne.statut = Campagne.Statut.EN_COURS
         campagne.save(update_fields=["statut", "modifie_le"])
+        affecter_dons_en_attente()
 
         return Response({
             "message": "Campagne publiée avec succès.",

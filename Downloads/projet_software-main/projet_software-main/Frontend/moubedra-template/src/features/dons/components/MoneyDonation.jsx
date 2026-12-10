@@ -28,6 +28,7 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
   const [rec, setRec] = useState(false);
   const [pm, setPm] = useState('carte');
   const [anon, setAnon] = useState(false);
+  const [affectationAutomatique, setAffectationAutomatique] = useState(false);
   const [card, setCard] = useState('');
   const [paying, setPaying] = useState(false);
   const [don, setDon] = useState(null);
@@ -37,12 +38,24 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
 
   const pay = async () => {
     setPaying(true);
-    // TODO(API): POST /api/dons/ { campagne, montant, mode_paiement } — voir features/dons/api.js (creerDon)
-    const d = await creerDon({ campagne: c.id, montant: amt, mode_paiement: pm, anonyme: anon, recurrent: rec, frais });
-    setDon(d);
-    setPaying(false);
-    setSt(3);
-    setTimeout(() => confetti(okRef.current), 300);
+    try {
+      const d = await creerDon({
+        campagne: c.id,
+        montant: amt,
+        mode_paiement: pm,
+        anonyme: anon,
+        recurrent: rec,
+        frais,
+        affectation_automatique: affectationAutomatique,
+      });
+      setDon(d);
+      setSt(3);
+      setTimeout(() => confetti(okRef.current), 300);
+    } catch (error) {
+      toast(error.message || 'Impossible d’enregistrer le don.');
+    } finally {
+      setPaying(false);
+    }
   };
 
   const pmKey = (e) => {
@@ -105,6 +118,9 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
                 </Toggle>
                 <Toggle checked={rec} onChange={setRec}>
                   Donner chaque mois (don récurrent)
+                </Toggle>
+                <Toggle checked={affectationAutomatique} onChange={setAffectationAutomatique}>
+                  Don libre : affecter automatiquement à la campagne active la plus urgente qui en a besoin
                 </Toggle>
                 <Button size="wide" iconRight={ArrowRight} style={{ marginTop: 22 }} onClick={() => setSt(2)}>
                   Continuer
@@ -203,16 +219,23 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
                 </div>
                 <h2 style={{ fontSize: 30 }}>Merci {user.prenom || user.first_name} !</h2>
                 <p style={{ color: 'var(--muted)', marginTop: 6 }}>
-                  {pm === 'd17'
+                  {affectationAutomatique && !don.campagne
+                    ? `${don.affectation_message} Le don reste en attente jusqu’à ce qu’une campagne corresponde.`
+                    : don.statut !== 'confirme' && pm === 'd17'
                     ? 'Validez le paiement dans votre application D17. Votre don apparaîtra « en attente » jusqu’à confirmation.'
-                    : pm === 'virement'
+                    : don.statut !== 'confirme' && pm === 'virement'
                       ? 'Le RIB vous a été envoyé par e-mail. Votre don sera confirmé à réception.'
-                      : `Votre don est confirmé. ${impactText(amt)}`}
+                      : don.statut === 'confirme'
+                        ? `Votre don est confirmé. ${impactText(amt)}`
+                        : 'Votre don est enregistré et reste en attente de vérification du paiement.'}
                 </p>
+                {affectationAutomatique && don.affectation_message && (
+                  <p className="impact3" role="status">{don.affectation_message}</p>
+                )}
                 <div className="receipt">
                   <div className="li3">
                     <span>Campagne</span>
-                    <b>{c.titre}</b>
+                    <b>{don.campagne_titre || (affectationAutomatique ? 'En attente d’affectation' : c.titre)}</b>
                   </div>
                   <div className="li3">
                     <span>Montant</span>
@@ -249,9 +272,9 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
           <div className="panel don-side">
             <img src={c.image} alt="" style={{ objectPosition: c.image_position }} />
             <span className="eyebrow" style={{ display: 'block', marginTop: 14 }}>
-              Votre don soutient
+              {affectationAutomatique ? 'Affectation selon les besoins et l’échéance' : 'Votre don soutient'}
             </span>
-            <h3>{c.titre}</h3>
+            <h3>{affectationAutomatique ? 'Don libre' : c.titre}</h3>
             <div className="li3">
               <span>Don</span>
               <b>{tnd3(amt)}</b>

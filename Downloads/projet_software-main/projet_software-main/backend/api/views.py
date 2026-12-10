@@ -5,7 +5,7 @@ from .components.evenement.views import EvenementViewSet
 from .components.publication.views import PublicationViewSet
 from .components.commentaire.views import CommentaireViewSet
 from .components.like.views import LikeViewSet
-from .components.don.views import DonViewSet
+from .components.don.views import DonMaterielViewSet, DonViewSet
 from .components.participation_campagne.views import DemandeParticipationCampagneViewSet
 from .components.participation_evenement.views import DemandeParticipationEvenementViewSet
 from .components.demande_organisateur.views import DemandeOrganisateurViewSet

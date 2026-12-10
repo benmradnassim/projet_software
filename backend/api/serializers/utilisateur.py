@@ -1,8 +1,12 @@
-﻿from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.models import update_last_login
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import exceptions, serializers
 from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
+from api.components.utilisateur import securite
 from api.models import Utilisateur
 
 EMAIL_DEJA_UTILISE = "Adresse e-mail déjà utilisée"
@@ -21,8 +25,12 @@ class UtilisateurSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Utilisateur
-        exclude = ["password", "is_superuser", "groups", "user_permissions"]
-        read_only_fields = ["id", "email", "role", "statut", "date_inscription", "date_validation", "is_staff", "is_active", "last_login"]
+        # Le secret TOTP ne doit jamais quitter le serveur.
+        exclude = ["password", "is_superuser", "groups", "user_permissions", "totp_secret", "totp_dernier_pas"]
+        read_only_fields = [
+            "id", "email", "role", "statut", "date_inscription", "date_validation", "is_staff", "is_active", "last_login",
+            "echecs_connexion", "verrouille_jusqua", "totp_actif",
+        ]
 
 
 class InscriptionSerializer(serializers.ModelSerializer):
@@ -44,9 +52,10 @@ class InscriptionSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         # Rôle et statut imposés côté serveur, quelles que soient les données envoyées.
+        # Le compte reste « En attente » tant que le lien reçu par e-mail n'a pas été cliqué.
         validated_data["first_name"] = validated_data["prenom"]
         return Utilisateur.objects.create_user(
-            **validated_data, role=Utilisateur.Role.CITOYEN, statut=Utilisateur.Statut.ACTIF
+            **validated_data, role=Utilisateur.Role.CITOYEN, statut=Utilisateur.Statut.EN_ATTENTE
         )
 
 
@@ -95,7 +104,10 @@ class ChangementMotDePasseSerializer(serializers.Serializer):
 class ChangementStatutSerializer(serializers.Serializer):
     """US-UTIL-18 : suspendre (avec confirmation), réactiver ou désactiver un compte."""
 
-    statut = serializers.ChoiceField(choices=Utilisateur.Statut.choices)
+    # « En attente » est réservé à la vérification de l'e-mail : un admin ne peut pas l'imposer.
+    statut = serializers.ChoiceField(
+        choices=[c for c in Utilisateur.Statut.choices if c[0] != Utilisateur.Statut.EN_ATTENTE]
+    )
     confirmation = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs):
@@ -104,16 +116,147 @@ class ChangementStatutSerializer(serializers.Serializer):
         return attrs
 
 
+def _verifier_nouveau_mot_de_passe(attrs, user, champ="nouveau_mot_de_passe"):
+    if attrs[champ] != attrs["confirmation"]:
+        raise serializers.ValidationError({"confirmation": "La confirmation ne correspond pas au nouveau mot de passe."})
+    try:
+        validate_password(attrs[champ], user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({champ: list(exc.messages)})
+
+
+class CompteVerrouille(exceptions.APIException):
+    """429 : trop de tentatives échouées, le compte est verrouillé temporairement."""
+
+    status_code = 429
+    default_detail = "Trop de tentatives échouées."
+    default_code = "compte_verrouille"
+
+
+def _echec(message, code, classe=exceptions.AuthenticationFailed, **extra):
+    # Le `code` est renvoyé dans le corps pour que le front adapte l'affichage.
+    return classe({"detail": message, "code": code, **extra})
+
+
+def _verrouille(user):
+    minutes = securite.minutes_restantes(user)
+    return _echec(
+        f"Trop de tentatives échouées : compte verrouillé. Réessayez dans {minutes} minute{'s' if minutes > 1 else ''}.",
+        "compte_verrouille",
+        CompteVerrouille,
+        minutes=minutes,
+    )
+
+
+def _jetons(serializer_class, user):
+    refresh = serializer_class.get_token(user)
+    if jwt_settings.UPDATE_LAST_LOGIN:
+        update_last_login(None, user)
+    return {"refresh": str(refresh), "access": str(refresh.access_token)}
+
+
+IDENTIFIANTS_INCORRECTS = "E-mail ou mot de passe incorrect."
+
+
 class ConnexionSerializer(TokenObtainPairSerializer):
-    """Connexion JWT : refuse explicitement les comptes suspendus ou désactivés."""
+    """
+    Connexion JWT, étape 1 (e-mail + mot de passe).
+    - 5 échecs consécutifs verrouillent le compte 15 minutes (anti-bruteforce) ;
+    - seuls les comptes « Actif » se connectent (en attente de vérification, suspendu, désactivé : refus explicite) ;
+    - si la 2FA est activée, renvoie un jeton intermédiaire au lieu des JWT : voir Connexion2faSerializer.
+    """
 
     messages_statut = {
+        Utilisateur.Statut.EN_ATTENTE: "Adresse e-mail non vérifiée : cliquez sur le lien reçu par e-mail pour activer votre compte.",
         Utilisateur.Statut.SUSPENDU: "Compte suspendu : connexion impossible.",
         Utilisateur.Statut.DESACTIVE: "Compte désactivé : connexion impossible.",
     }
 
     def validate(self, attrs):
+        password = attrs.get("password", "")
         user = Utilisateur.objects.filter(email__iexact=attrs.get(self.username_field, "")).first()
-        if user and user.statut != Utilisateur.Statut.ACTIF and user.check_password(attrs.get("password", "")):
-            raise exceptions.AuthenticationFailed(self.messages_statut[user.statut], code="compte_inactif")
-        return super().validate(attrs)
+        if user is None:
+            # Même coût qu'un vrai contrôle : le temps de réponse ne révèle pas si l'e-mail existe.
+            Utilisateur().set_password(password)
+            raise _echec(IDENTIFIANTS_INCORRECTS, "identifiants_incorrects")
+        if user.est_verrouille:
+            raise _verrouille(user)
+        if not user.check_password(password):
+            if securite.enregistrer_echec(user):
+                raise _verrouille(user)
+            raise _echec(IDENTIFIANTS_INCORRECTS, "identifiants_incorrects")
+        if user.statut != Utilisateur.Statut.ACTIF:
+            code = "email_non_verifie" if user.statut == Utilisateur.Statut.EN_ATTENTE else "compte_inactif"
+            raise _echec(self.messages_statut[user.statut], code)
+
+        self.user = user
+        if user.totp_actif:
+            # Le compteur d'échecs n'est remis à zéro qu'après le code : sinon, connaître le mot de passe
+            # permettrait d'essayer les codes à 6 chiffres sans limite.
+            return {"2fa_requise": True, "jeton_2fa": securite.jeton_deux_facteurs(user)}
+        securite.reinitialiser_echecs(user)
+        return _jetons(type(self), user)
+
+
+class Connexion2faSerializer(serializers.Serializer):
+    """Connexion, étape 2 : jeton intermédiaire + code de l'application d'authentification -> JWT."""
+
+    jeton_2fa = serializers.CharField()
+    code = serializers.CharField(max_length=10)
+
+    def validate(self, attrs):
+        user = securite.compte_depuis_jeton_deux_facteurs(attrs["jeton_2fa"])
+        if user is None or user.statut != Utilisateur.Statut.ACTIF:
+            raise _echec("Session de connexion expirée : saisissez à nouveau votre mot de passe.", "jeton_2fa_invalide")
+        if user.est_verrouille:
+            raise _verrouille(user)
+        if not securite.verifier_code_totp(user, attrs["code"]):
+            if securite.enregistrer_echec(user):
+                raise _verrouille(user)
+            raise _echec("Code incorrect ou expiré.", "code_2fa_incorrect")
+        securite.reinitialiser_echecs(user)
+        return _jetons(ConnexionSerializer, user)
+
+
+class EmailSerializer(serializers.Serializer):
+    """Mot de passe oublié et renvoi du lien de vérification."""
+
+    email = serializers.EmailField()
+
+
+class ReinitialisationMotDePasseSerializer(serializers.Serializer):
+    """Nouveau mot de passe à partir du lien reçu par e-mail (usage unique, durée limitée)."""
+
+    uid = serializers.CharField()
+    jeton = serializers.CharField()
+    nouveau_mot_de_passe = serializers.CharField(write_only=True)
+    confirmation = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        user = securite.compte_depuis_reinitialisation(attrs["uid"], attrs["jeton"])
+        if user is None:
+            raise serializers.ValidationError(
+                {"jeton": "Ce lien est invalide, expiré ou a déjà été utilisé. Demandez un nouveau lien."}
+            )
+        _verifier_nouveau_mot_de_passe(attrs, user)
+        attrs["user"] = user
+        return attrs
+
+    def save(self):
+        user = self.validated_data["user"]
+        user.set_password(self.validated_data["nouveau_mot_de_passe"])
+        user.save(update_fields=["password"])
+        securite.reinitialiser_echecs(user)
+        return user
+
+
+class VerificationEmailSerializer(serializers.Serializer):
+    jeton = serializers.CharField()
+
+
+class CodeTotpSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=10)
+
+
+class DesactivationTotpSerializer(CodeTotpSerializer):
+    mot_de_passe = serializers.CharField(write_only=True)

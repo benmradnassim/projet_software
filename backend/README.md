@@ -54,12 +54,30 @@ Les routes CRUD sont disponibles sous `/api/` : `campagnes`, `evenements`, `publ
 
 Les rôles et permissions sont vérifiés côté API : seuls les organisateurs gèrent leurs campagnes et événements, les citoyens ne voient que leurs dons et participations, et le traitement des signalements ou demandes d'organisateur est réservé aux administrateurs. Le navigateur ne doit jamais décider seul de ces permissions. Les participations en attente sont modifiables; une participation annulée peut être soumise à nouveau. Les actions dédiées sont `POST /api/participations/campagnes/{id}/traiter/`, `POST /api/participations/evenements/{id}/traiter/`, `POST /api/participations/campagnes/{id}/annuler/`, `POST /api/participations/evenements/{id}/annuler/`, `POST /api/demandes-organisateur/{id}/traiter/`, `POST /api/signalements/{id}/traiter/` et `POST /api/dons/{id}/verifier/`. Le traitement de don met à jour le montant collecté de la campagne une seule fois par confirmation.
 
+### Pointage QR et historique des présences
+
+Une participation acceptée dispose d'un QR personnel récupérable uniquement par son participant :
+
+- `GET /api/participations/campagnes/{id}/qr_code/`
+- `GET /api/participations/evenements/{id}/qr_code/`
+
+L'organisateur propriétaire scanne le code avec `POST /api/participations/campagnes/verify-qr/` ou `POST /api/participations/evenements/verify-qr/`, avec le JSON `{"code_qr": "<uuid>"}`. Le premier scan valide la présence et enregistre `date_arrivee`; un nouveau scan répond `409 Conflict` et ne modifie pas l'heure initiale. Les réponses de participation incluent `presence_validee` et `date_arrivee`.
+
+L'historique est disponible pour les participations visibles par l'utilisateur connecté :
+
+- `GET /api/participations/campagnes/presences/?campagne={id}`
+- `GET /api/participations/evenements/presences/?evenement={id}`
+
+Les listes sont paginées; les organisateurs ne voient que leurs campagnes/événements et les citoyens uniquement leurs propres présences.
+
 ## Données de démonstration
 
 `python manage.py seed_demo` ajoute des données fictives pour les entités du diagramme. La commande peut être relancée et n'efface aucune donnée existante. Elle crée des comptes citoyens et organisateurs avec le mot de passe initial `MoubedraDemo2026!`, ainsi qu'un compte administrateur (`admin@moubedra.tn`) avec le mot de passe initial `MoubedraAdmin2026!`. Réservés au développement local : change ces mots de passe avant tout déploiement.
 
-## Configuration
+## Configuration et récompenses des participations
 
 Copier `.env.example` vers `.env`, puis définir `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` et `FRONTEND_URL` (utilisé pour les liens des e-mails). Le fichier `.env` est lu au démarrage (`python-dotenv`).
 
 E-mails : sans `EMAIL_HOST_USER`, les e-mails (vérification, mot de passe oublié) sont affichés dans le terminal du serveur, ce qui suffit en développement. Pour un vrai envoi avec Gmail, activer la validation en 2 étapes du compte Google, créer un mot de passe d'application sur https://myaccount.google.com/apppasswords, puis renseigner `EMAIL_HOST_USER` (l'adresse Gmail) et `EMAIL_HOST_PASSWORD` (le mot de passe d'application).
+
+Lorsqu'une demande est acceptée, le citoyen reçoit 20 points une seule fois pour cette demande et un e-mail avec les détails et le lien `/espace/participations`. Les badges sont calculés depuis les présences validées par QR : « Bénévole actif » dès une présence et « Ambassadeur solidaire » dès cinq. Les organisateurs peuvent filtrer les demandes par statut et par date de demande.

@@ -4,6 +4,7 @@ import uuid
 from django.db import IntegrityError, transaction
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -12,6 +13,7 @@ from rest_framework.response import Response
 
 from api.models import DemandeParticipationEvenement, Evenement
 from api.permissions import CanManageParticipationEvenement
+from api.participation_services import POINTS_PAR_ACCEPTATION, attribuer_points, envoyer_confirmation_acceptation
 from api.serializers.participation_evenement import DemandeParticipationEvenementSerializer
 
 
@@ -20,9 +22,14 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
     serializer_class = DemandeParticipationEvenementSerializer
     permission_classes = [CanManageParticipationEvenement]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["evenement", "statut", "type"]
+    filterset_fields = {
+        "evenement": ["exact"],
+        "statut": ["exact"],
+        "type": ["exact"],
+        "date_demande": ["date__gte", "date__lte"],
+    }
     search_fields = ["motif", "type", "nom", "prenom", "evenement__titre", "utilisateur__email"]
-    ordering_fields = ["date_demande", "statut", "type"]
+    ordering_fields = ["date_demande", "date_arrivee", "statut", "type"]
     ordering = ["-date_demande"]
 
     def get_queryset(self):
@@ -84,7 +91,7 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
             return Response(DemandeParticipationEvenementSerializer(participation, context={"request": request}).data)
 
         with transaction.atomic():
-            locked = DemandeParticipationEvenement.objects.select_for_update().select_related("evenement").get(pk=participation.pk)
+            locked = DemandeParticipationEvenement.objects.select_for_update().select_related("evenement", "utilisateur").get(pk=participation.pk)
             if locked.statut != DemandeParticipationEvenement.Statut.EN_ATTENTE:
                 return Response({"detail": "Cette demande a déjà été traitée."}, status=status.HTTP_409_CONFLICT)
             event = Evenement.objects.select_for_update().get(pk=locked.evenement_id)
@@ -99,10 +106,22 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
             locked.statut = DemandeParticipationEvenement.Statut.ACCEPTEE
             if not locked.code_qr:
                 locked.code_qr = uuid.uuid4()
-            locked.save(update_fields=["statut", "code_qr"])
+            points_gagnes = attribuer_points(locked)
+            locked.save(update_fields=["statut", "code_qr", "points_attribues"])
             participation = locked
 
-        return Response(DemandeParticipationEvenementSerializer(participation, context={"request": request}).data)
+        resultat_email = envoyer_confirmation_acceptation(
+            participation,
+            participation.evenement.titre,
+            participation.evenement.date_evenement.strftime("%d/%m/%Y à %H:%M"),
+            participation.evenement.lieu,
+        )
+        data = DemandeParticipationEvenementSerializer(participation, context={"request": request}).data
+        return Response({
+            **data,
+            "points_gagnes": POINTS_PAR_ACCEPTATION if points_gagnes else 0,
+            **resultat_email,
+        })
 
     @action(detail=True, methods=["get"], url_path="qr_code")
     def qr_code(self, request, pk=None):
@@ -129,24 +148,47 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
         raw_code = request.data.get("code_qr")
         try:
             code_qr = uuid.UUID(str(raw_code))
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             return Response({"valide": False, "detail": "Code QR invalide."}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            participation = DemandeParticipationEvenement.objects.select_related("utilisateur", "evenement").get(code_qr=code_qr)
-        except DemandeParticipationEvenement.DoesNotExist:
-            return Response({"valide": False, "detail": "Code QR introuvable."}, status=status.HTTP_404_NOT_FOUND)
+        with transaction.atomic():
+            try:
+                participation = (
+                    DemandeParticipationEvenement.objects.select_for_update()
+                    .select_related("utilisateur", "evenement")
+                    .get(code_qr=code_qr)
+                )
+            except DemandeParticipationEvenement.DoesNotExist:
+                return Response({"valide": False, "detail": "Code QR introuvable."}, status=status.HTTP_404_NOT_FOUND)
 
-        if participation.evenement.organisateur_id != request.user.id:
-            return Response({"valide": False, "detail": "Ce QR code appartient à un autre événement."}, status=status.HTTP_403_FORBIDDEN)
-        if participation.statut != DemandeParticipationEvenement.Statut.ACCEPTEE:
-            return Response({"valide": False, "detail": "Cette participation n'est pas acceptée."}, status=status.HTTP_400_BAD_REQUEST)
+            if participation.evenement.organisateur_id != request.user.id:
+                return Response({"valide": False, "detail": "Ce QR code appartient à un autre événement."}, status=status.HTTP_403_FORBIDDEN)
+            if participation.statut != DemandeParticipationEvenement.Statut.ACCEPTEE:
+                return Response({"valide": False, "detail": "Cette participation n'est pas acceptée."}, status=status.HTTP_400_BAD_REQUEST)
+            if participation.date_arrivee is not None:
+                return Response({
+                    "valide": False,
+                    "detail": "La présence de ce participant a déjà été enregistrée.",
+                    "date_arrivee": participation.date_arrivee,
+                }, status=status.HTTP_409_CONFLICT)
+
+            participation.date_arrivee = timezone.now()
+            participation.save(update_fields=["date_arrivee"])
 
         participant = getattr(participation.utilisateur, "nom_complet", "") or participation.utilisateur.email
         return Response(
             {
                 "valide": True,
                 "participation": DemandeParticipationEvenementSerializer(participation, context={"request": request}).data,
+                "date_arrivee": participation.date_arrivee,
                 "message": f"Présence confirmée pour {participant}",
             }
         )
+
+    @action(detail=False, methods=["get"])
+    def presences(self, request):
+        queryset = self.filter_queryset(self.get_queryset()).filter(date_arrivee__isnull=False).order_by("-date_arrivee")
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        return Response(self.get_serializer(queryset, many=True).data)

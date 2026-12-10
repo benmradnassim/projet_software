@@ -175,8 +175,7 @@ class EvenementSpecTests(APITestCase):
         self.client.force_authenticate(self.organisateur)
         res = self.client.post(f"/api/participations/evenements/{pid}/traiter/", {"action": "accepter"}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertIsNotNone(res.data["code_qr"])
-        code = res.data["code_qr"]
+        self.assertIsNone(res.data["code_qr"])
 
         # only participant owner can get QR
         self.client.force_authenticate(self.autre_citoyen)
@@ -186,6 +185,8 @@ class EvenementSpecTests(APITestCase):
         self.client.force_authenticate(self.citoyen)
         res = self.client.get(f"/api/participations/evenements/{pid}/qr_code/")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+        code = res.data["code_qr"]
+        self.assertIsNotNone(code)
         self.assertEqual(res.data["code_qr"], code)
         self.assertEqual(res.data["evenement"], self.event.titre)
 
@@ -200,6 +201,15 @@ class EvenementSpecTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertTrue(res.data["valide"])
         self.assertIn("Présence confirmée", res.data["message"])
+        self.assertIsNotNone(res.data["date_arrivee"])
+        self.assertTrue(res.data["participation"]["presence_validee"])
+
+        duplicate = self.client.post("/api/participations/evenements/verify-qr/", {"code_qr": code}, format="json")
+        self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
+        history = self.client.get("/api/participations/evenements/presences/")
+        self.assertEqual(history.status_code, status.HTTP_200_OK)
+        self.assertEqual(history.data["count"], 1)
+        self.assertEqual(history.data["results"][0]["id"], pid)
 
     def test_organizer_join_other_not_own_and_capacity_atomic(self):
         self.client.force_authenticate(self.organisateur)

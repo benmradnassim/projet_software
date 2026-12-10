@@ -68,6 +68,20 @@ export default function CitizenDashboardPage() {
       </div>
       <div className="g2">
         <div>
+          <Panel title="Mes points et badges">
+            <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
+              <b style={{ font: '800 30px var(--display)', color: 'var(--navy)' }}>{user.points ?? 0}</b>
+              <span className="muted">points solidaires</span>
+            </div>
+            <p className="muted" style={{ margin: '6px 0 12px' }}>
+              {user.presences_validees ?? 0} présence{user.presences_validees === 1 ? '' : 's'} validée{user.presences_validees === 1 ? '' : 's'}
+            </p>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {(user.badges || []).length ? user.badges.map((badge) => (
+                <Badge key={badge.code} tone="ok">{badge.label}</Badge>
+              )) : <span className="muted">Scannez votre QR à une campagne ou un événement pour gagner votre premier badge.</span>}
+            </div>
+          </Panel>
           <Panel
             title="Mon activité récente"
             action={

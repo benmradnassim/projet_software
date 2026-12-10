@@ -8,6 +8,7 @@ class DemandeParticipationEvenementSerializer(serializers.ModelSerializer):
     evenement_date = serializers.DateTimeField(source="evenement.date_evenement", read_only=True)
     evenement_lieu = serializers.CharField(source="evenement.lieu", read_only=True)
     utilisateur_nom = serializers.SerializerMethodField()
+    presence_validee = serializers.SerializerMethodField()
 
     class Meta:
         model = DemandeParticipationEvenement
@@ -29,8 +30,10 @@ class DemandeParticipationEvenementSerializer(serializers.ModelSerializer):
             "evenement_date",
             "evenement_lieu",
             "utilisateur_nom",
+            "presence_validee",
+            "date_arrivee",
         ]
-        read_only_fields = ["id", "utilisateur", "date_demande", "statut", "code_qr"]
+        read_only_fields = ["id", "utilisateur", "date_demande", "statut", "code_qr", "presence_validee", "date_arrivee"]
 
     CHAMPS_PARTICIPANT = ("nom", "prenom", "cin", "telephone", "adresse", "motif")
 
@@ -80,8 +83,16 @@ class DemandeParticipationEvenementSerializer(serializers.ModelSerializer):
             return full.strip()
         return getattr(user, "email", "")
 
+    def get_presence_validee(self, obj):
+        return obj.date_arrivee is not None
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if instance.statut != DemandeParticipationEvenement.Statut.ACCEPTEE:
+        request = self.context.get("request")
+        if (
+            instance.statut != DemandeParticipationEvenement.Statut.ACCEPTEE
+            or request is None
+            or instance.utilisateur_id != request.user.id
+        ):
             data["code_qr"] = None
         return data

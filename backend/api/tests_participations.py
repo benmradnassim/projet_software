@@ -1,7 +1,10 @@
-from datetime import date, timedelta
+from contextlib import redirect_stdout
+from datetime import date, datetime, timedelta
 from io import StringIO
 
 from django.core.management import call_command
+from django.core import mail
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -15,6 +18,11 @@ from api.models import (
 )
 
 
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="no-reply@moubedra.tn",
+    FRONTEND_URL="http://localhost:5174",
+)
 class ParticipationCrudTests(APITestCase):
     def setUp(self):
         self.organisateur = Utilisateur.objects.create_user(
@@ -91,6 +99,24 @@ class ParticipationCrudTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         participation.refresh_from_db()
         self.assertEqual(participation.statut, "acceptee")
+        self.citoyen.refresh_from_db()
+        self.assertEqual(self.citoyen.points, 20)
+        self.assertEqual(response.data["points_gagnes"], 20)
+        self.assertTrue(response.data["email_envoye"])
+        self.assertEqual(response.data["email_mode"], "test")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Lieu : Tunis", mail.outbox[0].body)
+        self.assertIn("http://localhost:5174/espace/participations", mail.outbox[0].body)
+
+        duplicate = self.client.post(
+            f"/api/participations/evenements/{participation.id}/traiter/",
+            {"action": "accepter"},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
+        self.citoyen.refresh_from_db()
+        self.assertEqual(self.citoyen.points, 20)
+        self.assertEqual(len(mail.outbox), 1)
 
         self.client.force_authenticate(self.citoyen)
         cancel = self.client.delete(f"/api/participations/evenements/{participation.id}/")
@@ -115,6 +141,110 @@ class ParticipationCrudTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         participation.refresh_from_db()
         self.assertEqual(participation.statut, "acceptee")
+        self.citoyen.refresh_from_db()
+        self.assertEqual(self.citoyen.points, 20)
+        self.assertTrue(response.data["email_envoye"])
+        self.assertEqual(response.data["email_mode"], "test")
+        self.assertIn("Campagne test", mail.outbox[0].body)
+        self.assertIn("Participant :", mail.outbox[0].body)
+
+    def test_confirmation_email_uses_console_backend_without_smtp(self):
+        participation = DemandeParticipationCampagne.objects.create(
+            utilisateur=self.citoyen,
+            campagne=self.campagne,
+        )
+        self.client.force_authenticate(self.organisateur)
+        sortie = StringIO()
+
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend"):
+            with redirect_stdout(sortie):
+                response = self.client.post(
+                    f"/api/participations/campagnes/{participation.id}/traiter/",
+                    {"statut": "acceptee"},
+                    format="json",
+                )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["email_envoye"])
+        self.assertEqual(response.data["email_mode"], "test")
+        self.assertIn("Subject: Confirmation de votre participation - Campagne test", sortie.getvalue())
+        self.assertIn("Retrouvez votre espace personnel ici", sortie.getvalue())
+
+    def test_campaign_qr_pointage_and_presence_history(self):
+        participation = DemandeParticipationCampagne.objects.create(
+            utilisateur=self.citoyen,
+            campagne=self.campagne,
+        )
+
+        self.client.force_authenticate(self.citoyen)
+        qr_response = self.client.get(f"/api/participations/campagnes/{participation.id}/qr_code/")
+        self.assertEqual(qr_response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.client.force_authenticate(self.organisateur)
+        accepted = self.client.post(
+            f"/api/participations/campagnes/{participation.id}/traiter/",
+            {"statut": "acceptee"},
+            format="json",
+        )
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK)
+        self.assertIsNone(accepted.data["code_qr"])
+        participation.refresh_from_db()
+
+        self.client.force_authenticate(self.citoyen)
+        qr_response = self.client.get(f"/api/participations/campagnes/{participation.id}/qr_code/")
+        self.assertEqual(qr_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(qr_response.data["code_qr"], str(participation.code_qr))
+        self.assertEqual(qr_response.data["lieu"], self.campagne.point_collecte or self.campagne.ville)
+        self.client.force_authenticate(self.organisateur)
+        organizer_list = self.client.get("/api/participations/campagnes/")
+        organizer_row = next(row for row in organizer_list.data["results"] if row["id"] == participation.id)
+        self.assertIsNone(organizer_row["code_qr"])
+        self.client.force_authenticate(self.citoyen)
+        self.assertEqual(
+            self.client.get("/api/participations/campagnes/presences/").status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(self.client.get("/api/participations/campagnes/presences/").data["count"], 0)
+
+        other_organisateur = Utilisateur.objects.create_user(
+            email="autre-org@test.tn",
+            password="TestPassword2026!",
+            role=Utilisateur.Role.ORGANISATEUR,
+        )
+        self.client.force_authenticate(other_organisateur)
+        forbidden = self.client.post(
+            "/api/participations/campagnes/verify-qr/",
+            {"code_qr": str(participation.code_qr)},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(self.organisateur)
+        checkin = self.client.post(
+            "/api/participations/campagnes/verify-qr/",
+            {"code_qr": str(participation.code_qr)},
+            format="json",
+        )
+        self.assertEqual(checkin.status_code, status.HTTP_200_OK)
+        self.assertTrue(checkin.data["valide"])
+        self.assertTrue(checkin.data["participation"]["presence_validee"])
+        self.assertIsNotNone(checkin.data["date_arrivee"])
+
+        duplicate = self.client.post(
+            "/api/participations/campagnes/verify-qr/",
+            {"code_qr": str(participation.code_qr)},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
+
+        history = self.client.get(
+            "/api/participations/campagnes/presences/",
+            {"campagne": self.campagne.id},
+        )
+        self.assertEqual(history.status_code, status.HTTP_200_OK)
+        self.assertEqual(history.data["count"], 1)
+        self.assertEqual(history.data["results"][0]["id"], participation.id)
+        self.assertTrue(history.data["results"][0]["presence_validee"])
 
     def test_campaign_organizer_sees_pending_participation(self):
         self.client.force_authenticate(self.citoyen)
@@ -171,6 +301,75 @@ class ParticipationCrudTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         rows = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
         self.assertEqual([row["id"] for row in rows], [created.data["id"]])
+
+    def test_participation_list_filters_status_and_request_date(self):
+        ancienne = DemandeParticipationEvenement.objects.create(
+            utilisateur=self.citoyen,
+            evenement=self.evenement,
+            statut=DemandeParticipationEvenement.Statut.ACCEPTEE,
+        )
+        recente = DemandeParticipationEvenement.objects.create(
+            utilisateur=self.autre_citoyen,
+            evenement=self.evenement,
+            statut=DemandeParticipationEvenement.Statut.ACCEPTEE,
+        )
+        DemandeParticipationEvenement.objects.filter(pk=ancienne.pk).update(
+            date_demande=timezone.make_aware(datetime(2025, 1, 1))
+        )
+        DemandeParticipationEvenement.objects.filter(pk=recente.pk).update(
+            date_demande=timezone.make_aware(datetime(2026, 1, 1))
+        )
+        DemandeParticipationEvenement.objects.create(
+            utilisateur=self.autre_citoyen,
+            evenement=Evenement.objects.create(
+                organisateur=self.organisateur,
+                titre="Autre événement",
+                date_evenement=timezone.now() + timedelta(days=8),
+                lieu="Tunis",
+                capacite=2,
+            ),
+            statut=DemandeParticipationEvenement.Statut.REFUSEE,
+        )
+        self.client.force_authenticate(self.organisateur)
+
+        response = self.client.get(
+            "/api/participations/evenements/",
+            {
+                "perimetre": "recues",
+                "statut": "acceptee",
+                "date_demande__date__gte": "2025-12-31",
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([row["id"] for row in response.data["results"]], [recente.id])
+        self.assertNotIn(ancienne.id, [row["id"] for row in response.data["results"]])
+
+    def test_profile_badges_use_verified_presence_thresholds(self):
+        for index in range(5):
+            event = Evenement.objects.create(
+                organisateur=self.organisateur,
+                titre=f"Événement badge {index}",
+                date_evenement=timezone.now() + timedelta(days=index + 1),
+                lieu="Tunis",
+                capacite=10,
+            )
+            DemandeParticipationEvenement.objects.create(
+                utilisateur=self.citoyen,
+                evenement=event,
+                statut=DemandeParticipationEvenement.Statut.ACCEPTEE,
+                date_arrivee=timezone.now(),
+            )
+
+        self.client.force_authenticate(self.citoyen)
+        response = self.client.get("/api/utilisateurs/moi/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["presences_validees"], 5)
+        self.assertEqual(
+            [badge["label"] for badge in response.data["badges"]],
+            ["Bénévole actif", "Ambassadeur solidaire"],
+        )
 
     def test_cancelled_participations_can_be_submitted_again(self):
         self.client.force_authenticate(self.citoyen)

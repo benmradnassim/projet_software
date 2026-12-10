@@ -90,3 +90,33 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
 }
+
+# --- E-mails ---------------------------------------------------------------
+# Sans EMAIL_HOST_USER (développement), les e-mails s'affichent dans la console du serveur.
+# Avec Gmail : EMAIL_HOST_USER=adresse@gmail.com et EMAIL_HOST_PASSWORD=<mot de passe d'application>.
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in {"1", "true", "yes"}
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST_USER else "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", f"moubedra <{EMAIL_HOST_USER or 'no-reply@moubedra.tn'}>")
+
+# --- Sécurité de l'authentification -----------------------------------------
+# Lien « mot de passe oublié » : usage unique, valable 30 minutes.
+PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT_MINUTES", "30")) * 60
+# Lien de vérification de l'adresse e-mail : valable 24 heures.
+VERIFICATION_EMAIL_DUREE = int(os.getenv("VERIFICATION_EMAIL_HEURES", "24")) * 3600
+# Anti-bruteforce : après 5 échecs, le compte est verrouillé 15 minutes.
+CONNEXION_MAX_ECHECS = 5
+CONNEXION_VERROUILLAGE_MINUTES = 15
+# Double authentification (TOTP) : le jeton intermédiaire entre mot de passe et code vaut 5 minutes.
+DEUX_FACTEURS_JETON_DUREE = 5 * 60
+DEUX_FACTEURS_EMETTEUR = "moubedra"
+
+# Limite les envois d'e-mails publics (mot de passe oublié, renvoi du lien) par adresse IP.
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"auth_email": os.getenv("THROTTLE_AUTH_EMAIL", "10/hour")}

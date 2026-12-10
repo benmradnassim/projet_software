@@ -35,6 +35,7 @@ class Utilisateur(AbstractUser):
         ADMIN = "admin", "Admin"
 
     class Statut(models.TextChoices):
+        EN_ATTENTE = "en_attente", "En attente"  # adresse e-mail pas encore vérifiée
         ACTIF = "actif", "Actif"
         SUSPENDU = "suspendu", "Suspendu"
         DESACTIVE = "desactive", "Désactivé"
@@ -53,6 +54,16 @@ class Utilisateur(AbstractUser):
     date_validation = models.DateField(null=True, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.UTILISATEUR)
 
+    # Anti-bruteforce : échecs consécutifs et fin du verrouillage temporaire.
+    echecs_connexion = models.PositiveSmallIntegerField(default=0)
+    verrouille_jusqua = models.DateTimeField(null=True, blank=True)
+
+    # Double authentification TOTP (application d'authentification).
+    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_actif = models.BooleanField(default=False)
+    # Dernier pas de temps accepté : un même code ne peut pas servir deux fois.
+    totp_dernier_pas = models.BigIntegerField(null=True, blank=True)
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
     objects = UtilisateurManager()
@@ -62,12 +73,16 @@ class Utilisateur(AbstractUser):
         return self.is_staff or self.role == self.Role.ADMIN
 
     def save(self, *args, **kwargs):
-        # Un compte suspendu ou désactivé ne peut plus s'authentifier (connexion et jetons JWT).
+        # Un compte en attente de vérification, suspendu ou désactivé ne peut plus s'authentifier (connexion et jetons JWT).
         self.is_active = self.statut == self.Statut.ACTIF
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "statut" in update_fields:
             kwargs["update_fields"] = {*update_fields, "is_active"}
         super().save(*args, **kwargs)
+
+    @property
+    def est_verrouille(self):
+        return self.verrouille_jusqua is not None and self.verrouille_jusqua > timezone.now()
 
     @property
     def nom_complet(self):

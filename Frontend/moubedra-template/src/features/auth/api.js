@@ -54,3 +54,37 @@ export const emailDejaUtilise = (email) => email.toLowerCase() === EMAIL_EXISTAN
 /** Listes de référence pour les formulaires (statiques). */
 export const getGouvernorats = () => GOUVERNORATS;
 export const getPresDeChezVous = (ville) => PRES_DE_CHEZ_VOUS[ville];
+
+/* ---------- sécurité du compte (voir backend/api/components/utilisateur/securite.py) ---------- */
+
+/**
+ * Connexion, étape 2 (si la double authentification est activée).
+ * POST /api/auth/connexion/2fa/ { jeton_2fa, code } -> { access, refresh }
+ */
+export function connexion2fa({ jeton_2fa, code }) {
+  return api.post('/auth/connexion/2fa/', { jeton_2fa, code }, { auth: false });
+}
+
+/** POST /api/auth/mot-de-passe-oublie/ { email } -> { message } (même réponse que le compte existe ou non). */
+export function motDePasseOublie(email) {
+  if (IS_DEMO) return mockResponse({ message: 'Si un compte correspond à cette adresse, un e-mail vient de lui être envoyé.' }, 700);
+  return api.post('/auth/mot-de-passe-oublie/', { email }, { auth: false });
+}
+
+/** POST /api/auth/reinitialiser-mot-de-passe/ { uid, jeton, nouveau_mot_de_passe, confirmation } -> { message } */
+export function reinitialiserMotDePasse(payload) {
+  if (IS_DEMO) return mockResponse({ message: 'Mot de passe réinitialisé. Vous pouvez maintenant vous connecter.' }, 700);
+  return api.post('/auth/reinitialiser-mot-de-passe/', payload, { auth: false });
+}
+
+/** POST /api/auth/verifier-email/ { jeton } -> { message } ; lien invalide ou expiré : erreur 400. */
+export function verifierEmail(jeton) {
+  if (IS_DEMO) return mockResponse({ message: 'Adresse e-mail vérifiée : votre compte est activé.' }, 700);
+  return api.post('/auth/verifier-email/', { jeton }, { auth: false });
+}
+
+/** POST /api/auth/renvoyer-verification/ { email } -> { message } */
+export function renvoyerVerification(email) {
+  if (IS_DEMO) return mockResponse({ message: 'Si un compte correspond à cette adresse, un e-mail vient de lui être envoyé.' }, 700);
+  return api.post('/auth/renvoyer-verification/', { email }, { auth: false });
+}

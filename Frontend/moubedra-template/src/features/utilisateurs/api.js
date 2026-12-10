@@ -4,6 +4,7 @@
  * Branché sur le back (backend/api/components/utilisateur) quand VITE_DEMO=false :
  *   PATCH /api/utilisateurs/moi/                 profil (US-UTIL-04/05)
  *   POST  /api/utilisateurs/moi/mot-de-passe/    mot de passe (US-UTIL-06)
+ *   POST  /api/utilisateurs/moi/2fa/configurer|activer|desactiver/   double authentification (TOTP)
  *   GET   /api/utilisateurs/?role=&statut=&search=   liste admin (US-UTIL-16/17)
  *   POST  /api/utilisateurs/<id>/statut/         actif | suspendu | desactive (US-UTIL-18)
  * Avec VITE_DEMO=true, les mêmes fonctions renvoient les données fictives de mockData.js.
@@ -19,6 +20,7 @@ export const getVerifications = () => VERIFICATIONS;
 
 /** Statuts d'un compte (Utilisateur.Statut côté back). */
 export const STATUTS_COMPTE = {
+  en_attente: { label: 'E-mail non vérifié', tone: 'wait' },
   actif: { label: 'Actif', tone: 'ok' },
   suspendu: { label: 'Suspendu', tone: 'no' },
   desactive: { label: 'Désactivé', tone: 'grey' },
@@ -58,6 +60,26 @@ export function changerMotDePasse(payload) {
     return mockResponse({ message: 'Mot de passe modifié avec succès.' }, 600);
   }
   return api.post('/utilisateurs/moi/mot-de-passe/', payload);
+}
+
+/* ---------- double authentification (TOTP) ---------- */
+
+/** Génère un secret : -> { secret, otpauth_uri } (le QR code est dessiné à partir de otpauth_uri). */
+export function configurer2fa() {
+  if (IS_DEMO) return mockResponse({ secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/moubedra:demo%40moubedra.tn?secret=JBSWY3DPEHPK3PXP&issuer=moubedra' }, 400);
+  return api.post('/utilisateurs/moi/2fa/configurer/');
+}
+
+/** Confirme le secret avec un premier code : { code } -> { message, utilisateur } */
+export function activer2fa(code) {
+  if (IS_DEMO) return mockResponse({ message: 'Double authentification activée.', utilisateur: { totp_actif: true } }, 500);
+  return api.post('/utilisateurs/moi/2fa/activer/', { code });
+}
+
+/** { mot_de_passe, code } -> { message, utilisateur } */
+export function desactiver2fa(payload) {
+  if (IS_DEMO) return mockResponse({ message: 'Double authentification désactivée.', utilisateur: { totp_actif: false } }, 500);
+  return api.post('/utilisateurs/moi/2fa/desactiver/', payload);
 }
 
 export function getPreferences() {

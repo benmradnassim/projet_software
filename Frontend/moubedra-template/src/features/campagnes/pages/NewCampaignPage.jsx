@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CircleCheck, Eye, Package, Plus, Send, ShieldCheck, Upload, X } from 'lucide-react';
+import { ArrowRight, CircleCheck, Eye, Package, Plus, Save, Send, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
 import { Breadcrumb, Button, Input, Panel, Select, StepsBar, Textarea, confetti, useToast } from '../../../design/components';
 import { formatNumber } from '../../../lib/format';
 import { getGouvernorats } from '../../auth';
-import { createCampagne, getCategories } from '../api';
+import { PHOTO_TYPES, createCampagne, getCategories, updateCampagne, uploadPhotoCampagne, verifierPhoto } from '../api';
 import CampaignCard from '../components/CampaignCard';
 import '../campagnes.css';
 
@@ -36,6 +36,28 @@ export default function NewCampaignPage() {
     ownCover: false,
     point: 'Local Main dans la Main, 14 rue Habib Thameur, Sfax',
   });
+  // Photo choisie par l'organisateur : { file, url } (url = aperçu local), envoyée après la création.
+  const [photo, setPhoto] = useState(null);
+  const [survol, setSurvol] = useState(false);
+  const fileRef = useRef(null);
+
+  // Libère l'URL d'aperçu quand la photo change ou que la page se ferme.
+  useEffect(() => () => photo && URL.revokeObjectURL(photo.url), [photo]);
+
+  const choisirPhoto = (file) => {
+    const err = verifierPhoto(file);
+    if (err) {
+      toast(err);
+      return;
+    }
+    setPhoto({ file, url: URL.createObjectURL(file) });
+  };
+  const onDrop = (e) => {
+    e.preventDefault();
+    setSurvol(false);
+    choisirPhoto(e.dataTransfer.files?.[0]);
+  };
+
   const set = (k) => (e) => setD((x) => ({ ...x, [k]: e.target.value }));
   const jours = Math.max(1, Math.round((new Date(d.fin) - new Date(d.debut)) / 864e5));
   const besoins = d.besoins.filter((b) => b[0].trim());
@@ -45,9 +67,11 @@ export default function NewCampaignPage() {
     titre: d.titre || 'Titre de votre campagne',
     ville: d.ville,
     categorie: d.categorie,
-    image: d.cover
-  ? new URL(`/media/covers/${d.cover}.webp`, window.location.origin).href
-  : '',
+    image: photo
+      ? photo.url
+      : d.cover
+        ? new URL(`/media/covers/${d.cover}.webp`, window.location.origin).href
+        : '',
     montant_collecte: 0,
     objectif_montant: Number(d.objectif) || 0,
     nb_donateurs: 0,
@@ -57,99 +81,140 @@ export default function NewCampaignPage() {
   };
 
 
-  const next = async () => {
-    if (sending) return;
+  /* ---------- brouillon ----------
+   * Dès que l'étape 1 est valide, la campagne est créée en brouillon côté back,
+   * puis mise à jour à chaque étape. Si l'organisateur quitte la page (lien du menu,
+   * « Mes campagnes »…), les dernières saisies sont enregistrées : il la retrouve dans
+   * l'onglet « Brouillons » et la reprend avec « Modifier ».
+   */
+  const brouillonId = useRef(null);
+  const dernierEnvoi = useRef('');
+  const termine = useRef(false);
 
-    // Étape 1 : vérifier les informations essentielles
-    if (st === 1) {
+  const construirePayload = (x) => ({
+    titre: x.titre.trim(),
+    description: x.description.trim(),
+    categorie: x.categorie,
+    ville: x.ville,
+    besoins: x.besoins.filter((b) => b[0].trim()).map((b) => [b[0].trim(), b[1].trim()]),
+    point_collecte: x.point.trim(),
+    date_debut: x.debut,
+    date_fin: x.fin,
+    objectif_montant: x.objectif || '0',
+    // URL complète de la couverture choisie (remplacée par la photo si elle est envoyée)
+    image: x.cover ? new URL(`/media/covers/${x.cover}.webp`, window.location.origin).href : '',
+  });
+
+  /** Crée le brouillon au premier appel, puis le met à jour. Renvoie son id. */
+  const enregistrerBrouillon = async (x = d) => {
+    const payload = construirePayload(x);
+    const cle = JSON.stringify(payload);
+    if (brouillonId.current && cle === dernierEnvoi.current) return brouillonId.current;
+    if (brouillonId.current) {
+      await updateCampagne(brouillonId.current, payload);
+    } else {
+      const creee = await createCampagne(payload);
+      brouillonId.current = creee.id;
+    }
+    dernierEnvoi.current = cle;
+    return brouillonId.current;
+  };
+
+  // Sauvegarde automatique quand on quitte l'assistant sans le terminer.
+  const dRef = useRef(d);
+  dRef.current = d;
+  useEffect(
+    () => () => {
+      if (termine.current) return;
+      const x = dRef.current;
+      if (!x.titre.trim() || !x.description.trim()) return; // rien d'exploitable à garder
+      enregistrerBrouillon(x).catch(() => {
+        /* saisie incomplète (ex. dates incohérentes) : le dernier brouillon valide est conservé */
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const etapeValide = () => {
+    if (st >= 1) {
       if (!d.titre.trim()) {
         setTitleErr('Donnez un titre à votre campagne');
         toast('Donnez un titre à votre campagne');
-        document.getElementById('w-titre')?.focus();
-        return;
+        if (st === 1) document.getElementById('w-titre')?.focus();
+        return false;
       }
-
       if (!d.description.trim()) {
         toast('Veuillez saisir une description.');
-        return;
+        return false;
       }
     }
-
-    // Étape 2 : vérifier l'objectif et les dates
-    if (st === 2) {
-      if (Number(d.objectif) <= 0 || !d.objectif) {
+    if (st >= 2) {
+      if (!d.objectif || Number(d.objectif) <= 0) {
         toast("L'objectif financier doit être supérieur à zéro.");
-        return;
+        return false;
       }
-
       if (!d.debut || !d.fin || d.fin < d.debut) {
         toast('La date de fin doit être égale ou postérieure à la date de début.');
-        return;
+        return false;
       }
     }
+    return true;
+  };
 
-    // Passer à l'étape suivante
-    if (st < 4) {
-      setSt(st + 1);
-      return;
+  /** Termine : enregistre, envoie la photo éventuelle, puis retourne à « Mes campagnes ». */
+  const terminer = async (messageOk) => {
+    const id = await enregistrerBrouillon();
+    termine.current = true;
+    let photoOk = true;
+    if (photo) {
+      try {
+        await uploadPhotoCampagne(id, photo.file);
+      } catch (err) {
+        photoOk = false;
+        toast(`Brouillon enregistré, mais la photo n’a pas été envoyée : ${err.message}`);
+      }
     }
+    if (photoOk) toast(messageOk);
+    return photoOk;
+  };
 
-    // Construire une URL complète pour la couverture choisie
-    const imageUrl = d.cover
-      ? new URL(
-          `/media/covers/${d.cover}.webp`,
-          window.location.origin
-        ).href
-      : '';
-
-    // Préparer les champs attendus par Django
-
-const payload = {
-  titre: d.titre.trim(),
-  description: d.description.trim(),
-  categorie: d.categorie,
-  ville: d.ville,
-  besoins: d.besoins
-    .filter((b) => b[0].trim())
-    .map((b) => [b[0].trim(), b[1].trim()]),
-  point_collecte: d.point.trim(),
-  date_debut: d.debut,
-  date_fin: d.fin,
-  objectif_montant: d.objectif,
-  image: imageUrl,
-};
-
-
+  const next = async () => {
+    if (sending || !etapeValide()) return;
     setSending(true);
-
     try {
-     
-
-      await createCampagne(payload);
-
-      toast('Campagne créée en brouillon avec succès !');
-
+      if (st < 4) {
+        const premier = !brouillonId.current;
+        await enregistrerBrouillon();
+        if (premier) toast('Brouillon enregistré : vous pouvez le reprendre plus tard depuis « Mes campagnes ».');
+        setSt(st + 1);
+        return;
+      }
+      await terminer('Campagne créée en brouillon avec succès !');
       confetti(sendRef.current);
-
-      setTimeout(() => {
-        navigate('/organisateur/campagnes');
-      }, 700);
-
+      setTimeout(() => navigate('/organisateur/campagnes'), 700);
     } catch (err) {
-      console.error('Erreur de création :', err);
-
-      toast(
-        err.message || 'Impossible de créer la campagne.'
-      );
-
+      toast(err.message || 'Impossible d’enregistrer la campagne.');
     } finally {
       setSending(false);
     }
   };
 
+  const enregistrerEtQuitter = async () => {
+    if (sending || !etapeValide()) return;
+    setSending(true);
+    try {
+      await terminer('Brouillon enregistré. Retrouvez-le dans l’onglet « Brouillons ».');
+      navigate('/organisateur/campagnes');
+    } catch (err) {
+      toast(err.message || 'Impossible d’enregistrer le brouillon.');
+    } finally {
+      setSending(false);
+    }
+  };
 
   const nav = (
-    <div className="row" style={{ marginTop: 22 }}>
+    <div className="row" style={{ marginTop: 22, flexWrap: 'wrap' }}>
       {st > 1 && (
         <Button variant="ghost" style={{ height: 52 }} onClick={() => setSt(st - 1)}>
           ← Retour
@@ -160,12 +225,17 @@ const payload = {
         style={{ flex: 1, justifyContent: 'center', height: 52 }}
         onClick={next}
         loading={sending}
-        loadingText="Envoi…"
+        loadingText="Enregistrement…"
         icon={st === 4 ? Send : undefined}
         iconRight={st < 4 ? ArrowRight : undefined}
       >
         {st < 4 ? 'Continuer' : 'Créer la campagne'}
       </Button>
+      {st < 4 && (
+        <Button variant="ghost" icon={Save} style={{ height: 52 }} onClick={enregistrerEtQuitter} disabled={sending}>
+          Enregistrer le brouillon
+        </Button>
+      )}
     </div>
   );
 
@@ -266,19 +336,70 @@ const payload = {
             {st === 3 && (
               <>
                 <h2 style={{ fontSize: 26 }}>Photos</h2>
-                <button type="button" className="drop" onClick={() => toast('Démo : utilisez une couverture moubedra')}>
-                  <Upload size={26} aria-hidden="true" />
-                  <br />
-                  <b style={{ color: 'var(--navy)' }}>Glissez vos photos ici</b>
-                  <br />
-                  JPG ou PNG · une vraie photo de votre action donne confiance
-                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={PHOTO_TYPES.join(',')}
+                  hidden
+                  onChange={(e) => {
+                    choisirPhoto(e.target.files?.[0]);
+                    e.target.value = ''; // permet de rechoisir le même fichier
+                  }}
+                />
+                {photo ? (
+                  <div className="photo-choisie">
+                    <img src={photo.url} alt="Photo choisie pour la campagne" />
+                    <div className="gw">
+                      <b>{photo.file.name}</b>
+                      <small className="cap4">{photo.file.size < 1024 * 1024 ? `${Math.max(1, Math.round(photo.file.size / 1024))} Ko` : `${(photo.file.size / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`} · envoyée à la création</small>
+                    </div>
+                    <Button variant="ghost" size="sm" icon={Upload} onClick={() => fileRef.current?.click()}>
+                      Changer
+                    </Button>
+                    <button type="button" className="kob" aria-label="Retirer la photo" onClick={() => setPhoto(null)}>
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`drop${survol ? ' on' : ''}`}
+                    onClick={() => fileRef.current?.click()}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setSurvol(true);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'copy';
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) setSurvol(false);
+                    }}
+                    onDrop={onDrop}
+                  >
+                    <Upload size={26} aria-hidden="true" />
+                    <br />
+                    <b style={{ color: 'var(--navy)' }}>{survol ? 'Déposez la photo' : 'Glissez votre photo ici ou cliquez pour choisir'}</b>
+                    <br />
+                    JPG, PNG ou WebP · 5 Mo max · une vraie photo de votre action donne confiance
+                  </button>
+                )}
                 <span className="lbl" id="cov-lbl" style={{ marginTop: 16 }}>
-                  Pas encore de photo ? Utilisez une couverture moubedra
+                  {photo ? 'Ou utilisez plutôt une couverture moubedra' : 'Pas encore de photo ? Utilisez une couverture moubedra'}
                 </span>
                 <div className="covpick" role="group" aria-labelledby="cov-lbl">
                   {COVERS.map((v) => (
-                    <button key={v} type="button" aria-pressed={v === d.cover} aria-label={`Couverture ${v}`} onClick={() => setD((x) => ({ ...x, cover: v, ownCover: true }))}>
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={!photo && v === d.cover}
+                      aria-label={`Couverture ${v}`}
+                      onClick={() => {
+                        setPhoto(null);
+                        setD((x) => ({ ...x, cover: v, ownCover: true }));
+                      }}
+                    >
                       <img src={`/media/covers/${v}.webp`} alt="" />
                     </button>
                   ))}
@@ -295,6 +416,7 @@ const payload = {
                     ['Objectif', `${formatNumber(Number(d.objectif) || 0)} TND`],
                     ['Période', `${d.debut} → ${d.fin}`],
                     ['Besoins matériels', besoins.map((b) => `${b[1]} ${b[0]}`).join(', ') || 'aucun'],
+                    ['Photo', photo ? photo.file.name : `Couverture moubedra (${d.cover})`],
                   ].map(([k, v]) => (
                     <div className="it" key={k}>
                       <div className="gw">

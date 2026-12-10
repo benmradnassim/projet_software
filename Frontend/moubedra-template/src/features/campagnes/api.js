@@ -10,6 +10,7 @@
  *   DELETE /api/campagnes/<id>/            suppression
  *   POST   /api/campagnes/<id>/publier/    brouillon -> en cours
  *   POST   /api/campagnes/<id>/cloturer/   en cours -> clôturée
+ *   POST   /api/campagnes/<id>/photo/      envoi de la photo (multipart, champ `photo`)
  * Avec VITE_DEMO=true, les mêmes fonctions travaillent sur une copie des données fictives (mockData.js).
  * Les participations aux campagnes sont branchées sur /api/participations/campagnes/.
  */
@@ -24,6 +25,20 @@ let enRevue = [...CAMPAGNES_EN_REVUE];
 /* ---------- données de démo modifiables (VITE_DEMO=true) ---------- */
 let campagnes = CAMPAGNES.map((c) => ({ ...c }));
 let mesCampagnes = MES_CAMPAGNES.map((o) => (o.etat === 'live' ? { ...CAMPAGNES.find((c) => c.id === o.id), etat: 'live' } : { ...o }));
+let demoCampaignParticipations = [{
+  id: 7001,
+  utilisateur: 1,
+  campagne: 1,
+  date_demande: '2026-12-01T10:00:00+01:00',
+  type: 'benevole',
+  motif: 'Disponible pour aider à la distribution.',
+  nom: 'Saada',
+  prenom: 'Nour',
+  statut: 'acceptee',
+  code_qr: '3e42d906-67e8-47e1-a463-30f17dbec687',
+  presence_validee: false,
+  date_arrivee: null,
+}];
 
 const trouver = (id) => campagnes.find((c) => c.id === Number(id)) || mesCampagnes.find((c) => c.id === Number(id)) || null;
 const majDemo = (id, patch) => {
@@ -108,7 +123,7 @@ export function demanderParticipationCampagne(campagneId, formulaire) {
       adresse: formulaire.adresse,
     }));
   }
-  return mockResponse({
+  const participation = {
     id: nextId(),
     utilisateur: 1,
     campagne: Number(campagneId),
@@ -121,7 +136,12 @@ export function demanderParticipationCampagne(campagneId, formulaire) {
     cin: formulaire.cin,
     adresse: formulaire.adresse,
     statut: 'en_attente',
-  }, 700);
+    code_qr: null,
+    presence_validee: false,
+    date_arrivee: null,
+  };
+  demoCampaignParticipations = [participation, ...demoCampaignParticipations];
+  return mockResponse(participation, 700);
 }
 
 export function getMaParticipationCampagne(campagneId) {
@@ -130,7 +150,7 @@ export function getMaParticipationCampagne(campagneId) {
       params: { campagne: storedCampaignId },
     }).then((data) => unwrapList(data).find((p) => p.statut !== 'annulee') || null));
   }
-  return mockResponse(null, 80);
+  return mockResponse(demoCampaignParticipations.find((p) => p.campagne === Number(campagneId) && p.statut !== 'annulee') || null, 80);
 }
 
 export function annulerParticipationCampagne(id) {
@@ -167,7 +187,105 @@ export function listMesParticipationsCampagnes() {
       }));
     });
   }
-  return mockResponse([]);
+  return mockResponse(demoCampaignParticipations.map((p) => {
+    const campagne = trouver(p.campagne);
+    return {
+      ...p,
+      type_liste: 'campagne',
+      evenement_detail: campagne ? {
+        id: campagne.id,
+        titre: campagne.titre,
+        lieu: campagne.ville || 'Lieu à confirmer',
+        date_evenement: campagne.date_fin,
+        statut: campagne.statut,
+      } : undefined,
+    };
+  }));
+}
+
+/** Organisateur : demandes de participation reçues sur ses campagnes, filtrables par statut et date. */
+export function listDemandesRecuesCampagnes(params = {}) {
+  if (IS_DEMO) return mockResponse(demoCampaignParticipations
+    .filter((p) => !params.statut || p.statut === params.statut)
+    .filter((p) => !params.date_demande__date__gte || p.date_demande.slice(0, 10) >= params.date_demande__date__gte)
+    .filter((p) => !params.date_demande__date__lte || p.date_demande.slice(0, 10) <= params.date_demande__date__lte)
+    .map((p) => ({ ...p, type_liste: 'campagne', id_liste: `campagne-${p.id}`, campagne_detail: trouver(p.campagne) })));
+  return api.get('/participations/campagnes/', { params }).then((data) =>
+    Promise.all(unwrapList(data).map(async (p) => {
+      try {
+        return { ...p, type_liste: 'campagne', campagne_detail: await api.get(`/campagnes/${p.campagne}/`) };
+      } catch {
+        return { ...p, type_liste: 'campagne' };
+      }
+    })),
+  );
+}
+
+/** decision : 'acceptee' | 'refusee' */
+export function traiterParticipationCampagne(id, decision) {
+  if (IS_DEMO) {
+    demoCampaignParticipations = demoCampaignParticipations.map((p) => (
+      p.id === Number(id)
+        ? { ...p, statut: decision, code_qr: decision === 'acceptee' ? (p.code_qr || crypto.randomUUID()) : null }
+        : p
+    ));
+    return mockResponse(demoCampaignParticipations.find((p) => p.id === Number(id)) || { id, statut: decision }, 200);
+  }
+  return api.post(`/participations/campagnes/${id}/traiter/`, { statut: decision });
+}
+
+export async function getParticipationQrCodeCampagne(id) {
+  if (IS_DEMO) {
+    const participation = demoCampaignParticipations.find((p) => p.id === Number(id));
+    if (!participation || participation.statut !== 'acceptee') throw new Error('QR code indisponible.');
+    const campagne = trouver(participation.campagne);
+    return {
+      code_qr: participation.code_qr,
+      campagne: campagne?.titre,
+      date_debut: campagne?.date_debut,
+      date_fin: campagne?.date_fin,
+      lieu: campagne?.point_collecte || campagne?.ville,
+      participant: `${participation.prenom} ${participation.nom}`.trim(),
+    };
+  }
+  return api.get(`/participations/campagnes/${id}/qr_code/`);
+}
+
+export async function verifyParticipationQrCampagne(code_qr) {
+  if (IS_DEMO) {
+    const participation = demoCampaignParticipations.find((p) => p.code_qr === String(code_qr));
+    if (!participation) return { valide: false, detail: 'Code QR introuvable.' };
+    if (participation.date_arrivee) return { valide: false, detail: 'La présence de ce participant a déjà été enregistrée.' };
+    participation.date_arrivee = new Date().toISOString();
+    participation.presence_validee = true;
+    return {
+      valide: true,
+      participation: { ...participation },
+      date_arrivee: participation.date_arrivee,
+      message: `Présence confirmée pour ${participation.prenom} ${participation.nom}`,
+    };
+  }
+  return api.post('/participations/campagnes/verify-qr/', { code_qr });
+}
+
+export async function listPresencesCampagnes(params = {}) {
+  if (IS_DEMO) {
+    return mockResponse(demoCampaignParticipations
+      .filter((p) => p.date_arrivee && (!params.campagne || p.campagne === Number(params.campagne)))
+      .map((p) => ({
+        ...p,
+        type_liste: 'campagne',
+        participant_nom: `${p.prenom} ${p.nom}`.trim(),
+        campagne_detail: trouver(p.campagne),
+      })));
+  }
+  const data = await api.get('/participations/campagnes/presences/', { params });
+  return Promise.all(unwrapList(data).map(async (p) => ({
+    ...p,
+    type_liste: 'campagne',
+    participant_nom: p.utilisateur_nom || `${p.prenom} ${p.nom}`.trim(),
+    campagne_detail: await api.get(`/campagnes/${p.campagne}/`),
+  })));
 }
 
 /** Toutes les campagnes qui acceptent du matériel → { [id]: besoins } */
@@ -209,6 +327,26 @@ export async function createCampagne(data) {
 export async function updateCampagne(id, data) {
   if (IS_DEMO) return mockResponse(majDemo(id, data), 500);
   return api.patch(`/campagnes/${id}/`, data);
+}
+
+/** Formats et taille acceptés pour la photo d'une campagne (mêmes règles que le back). */
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const PHOTO_TAILLE_MAX = 5 * 1024 * 1024;
+
+/** Message d'erreur si le fichier ne convient pas, sinon ''. */
+export function verifierPhoto(file) {
+  if (!file) return 'Aucun fichier sélectionné.';
+  if (!PHOTO_TYPES.includes(file.type)) return 'Formats acceptés : JPG, PNG ou WebP.';
+  if (file.size > PHOTO_TAILLE_MAX) return 'La photo ne doit pas dépasser 5 Mo.';
+  return '';
+}
+
+/** Envoie (ou remplace) la photo d'une campagne. Renvoie la campagne mise à jour (`image` = URL de la photo). */
+export async function uploadPhotoCampagne(id, file) {
+  if (IS_DEMO) return mockResponse(majDemo(id, { image: URL.createObjectURL(file) }), 700);
+  const form = new FormData();
+  form.append('photo', file);
+  return api.post(`/campagnes/${id}/photo/`, form);
 }
 
 export async function deleteCampagne(id) {

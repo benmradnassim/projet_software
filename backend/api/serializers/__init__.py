@@ -2,9 +2,15 @@ from .utilisateur import UtilisateurSerializer
 from .utilisateur import (
     ChangementMotDePasseSerializer,
     ChangementStatutSerializer,
+    CodeTotpSerializer,
+    Connexion2faSerializer,
     ConnexionSerializer,
+    DesactivationTotpSerializer,
+    EmailSerializer,
     InscriptionSerializer,
     ProfilSerializer,
+    ReinitialisationMotDePasseSerializer,
+    VerificationEmailSerializer,
 )
 from .campagne import CampagneSerializer
 from .evenement import EvenementSerializer

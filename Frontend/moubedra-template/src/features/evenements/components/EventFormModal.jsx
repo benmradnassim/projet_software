@@ -6,6 +6,7 @@ const EMPTY = { titre: "", date: "", heure: "", lieu: "", ville: "", capacite: "
 export default function EventFormModal({ open, onClose, onSaved, initial }) {
   const toast = useToast();
   const [form, setForm] = useState(EMPTY);
+  const [previewUrl, setPreviewUrl] = useState("");
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const isEdit = !!initial?.id;
@@ -26,14 +27,19 @@ export default function EventFormModal({ open, onClose, onSaved, initial }) {
         description: initial.description || "",
         image: null,
       });
+      setPreviewUrl(initial.image || "");
     } else {
       setForm(EMPTY);
+      setPreviewUrl("");
     }
     setErrors({});
   }, [open, initial]);
 
   const set = (k) => (e) => {
     const value = e?.target?.type === "file" ? e.target.files?.[0] || null : e.target.value;
+    if (k === "image") {
+      setPreviewUrl(value ? URL.createObjectURL(value) : (initial?.image || ""));
+    }
     setForm((f) => ({ ...f, [k]: value }));
   };
 
@@ -117,6 +123,13 @@ export default function EventFormModal({ open, onClose, onSaved, initial }) {
         <div>
           <label className="lbl" htmlFor="event-image">Image</label>
           <input id="event-image" className="inp3" type="file" accept="image/*" onChange={set("image")} />
+          {previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Aperçu de l'événement"
+              style={{ marginTop: 8, width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 12 }}
+            />
+          )}
           {errors.image && <small className="field-err" role="alert">{errors.image}</small>}
         </div>
         <div>

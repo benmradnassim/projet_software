@@ -6,6 +6,7 @@ API du module « Gestion des publications » — publications.
   PATCH  /api/publications/<id>/                  modifier sa publication (US 7.3) — ré-analysée (US 7.6)
   DELETE /api/publications/<id>/                  supprimer sa publication (US 7.4) ou, admin, n'importe laquelle (US 7.10)
   POST   /api/publications/<id>/like/             liker (US 7.9)      DELETE : retirer son like
+  POST   /api/publications/<id>/voter/            { option } -> résultats du sondage (un seul vote par personne)
   POST   /api/publications/verifier/              { texte } -> verdict IA pendant la saisie (n'enregistre rien)
   GET    /api/publications/moderation/            admin : file de modération (publications + commentaires en attente)
   POST   /api/publications/<id>/moderer/          admin : { decision: garder | masquer | supprimer }
@@ -22,7 +23,9 @@ from api.models import Commentaire, Like, Publication
 from api.serializers import PublicationSerializer
 from api.serializers.publication import DecisionModerationSerializer
 
-from .moderation import analyser_contenu
+from . import sondage
+from .models import VotePublication
+from .moderation import analyser_contenu, mots_toxiques
 from .permissions import EstAdmin, EstAuteurOuAdmin, est_admin
 
 STATUT_PAR_DECISION = {
@@ -42,7 +45,7 @@ class PublicationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = Publication.objects.select_related("auteur", "campagne").annotate(
+        qs = Publication.objects.select_related("auteur", "campagne").prefetch_related("votes").annotate(
             nb_like=Count("likes", distinct=True),
             nb_commentaire=Count("commentaires", filter=Q(commentaires__statut=Commentaire.Statut.PUBLIE), distinct=True),
         ).order_by("-date_creation", "-id")  # Meta.ordering est ignoré avec un Count : tri explicite
@@ -57,6 +60,30 @@ class PublicationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(auteur=self.request.user)
+
+    def perform_destroy(self, instance):
+        photo = instance.photo
+        instance.delete()
+        if photo:
+            photo.delete(save=False)
+
+    # ---------- vote à une question ----------
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAuthenticated])
+    def voter(self, request, pk=None):
+        publication = self.get_object()
+        nb_options = len(sondage.libelles(publication.details))
+        if publication.type != Publication.Type.POLL or not nb_options or publication.statut != Publication.Statut.PUBLIEE:
+            return Response({"detail": "Cette publication n'accepte pas de vote."}, status=status.HTTP_400_BAD_REQUEST)
+        if sondage.est_termine(publication.details):
+            return Response({"detail": "Ce sondage est terminé."}, status=status.HTTP_400_BAD_REQUEST)
+        option = request.data.get("option")
+        if type(option) is not int or not 0 <= option < nb_options:
+            return Response({"option": "Réponse invalide."}, status=status.HTTP_400_BAD_REQUEST)
+        # Déjà voté : le premier vote est conservé
+        VotePublication.objects.get_or_create(
+            publication=publication, utilisateur=request.user, defaults={"option": option},
+        )
+        return Response(sondage.resultats(self.get_object(), request.user))
 
     # ---------- likes (US 7.9) ----------
     @action(detail=True, methods=["post", "delete"], permission_classes=[permissions.IsAuthenticated])
@@ -98,7 +125,8 @@ class PublicationViewSet(viewsets.ModelViewSet):
         """File de modération : contenus mis en attente par l'analyse automatique, plus toxiques d'abord."""
         elements = []
         for p in Publication.objects.filter(statut=Publication.Statut.EN_ATTENTE).select_related("auteur"):
-            elements.append(_element_file("publication", p, p.titre, p.contenu))
+            options = sondage.libelles(p.details) if p.type == Publication.Type.POLL else []
+            elements.append(_element_file("publication", p, p.titre, " / ".join([p.contenu] * bool(p.contenu) + options)))
         for c in Commentaire.objects.filter(statut=Commentaire.Statut.EN_ATTENTE).select_related("auteur"):
             element = _element_file("commentaire", c, "", c.contenu)
             element["publication"] = c.publication_id
@@ -109,6 +137,7 @@ class PublicationViewSet(viewsets.ModelViewSet):
 
 def _element_file(objet, obj, titre, contenu):
     analyse = analyser_contenu(titre, contenu)
+    texte = " ".join(t for t in (titre, contenu) if t)
     return {
         "id": obj.id,
         "objet": objet,
@@ -117,6 +146,6 @@ def _element_file(objet, obj, titre, contenu):
         "contenu": " — ".join(t for t in (titre, contenu) if t),
         "score_toxicite": obj.score_toxicite,
         "motif_ia": analyse.motif,
-        "mots": analyse.mots,
+        "mots": list(dict.fromkeys(mots_toxiques(texte) + analyse.mots)),
         "date_creation": obj.date_creation,
     }

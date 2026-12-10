@@ -109,3 +109,8 @@
 @media (prefers-reduced-motion: reduce) {
   .perks li, .next3 a, .st2 { opacity: 1; }
 }
+
+/* Icône de chargement (vérification de l’e-mail) */
+.auth .spin { animation: auth-spin 0.9s linear infinite; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .auth .spin { animation: none; } }

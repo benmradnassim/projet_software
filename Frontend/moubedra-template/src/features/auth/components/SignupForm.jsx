@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, Heart, Landmark, Lock, Mail, MapPin, Megaphone, Sparkles, User } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, Heart, Landmark, Lock, Mail, MailCheck, MapPin, Megaphone, Sparkles, User } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
 import { Button, FloatingField, StepsBar, confetti } from '../../../design/components';
 import { formatPhone } from '../../../lib/format';
-import { emailDejaUtilise, getGouvernorats, getPresDeChezVous, inscription } from '../api';
+import { emailDejaUtilise, getGouvernorats, getPresDeChezVous, inscription, renvoyerVerification } from '../api';
 import { EyeToggle, emailOk } from './LoginForm';
 
 const GOV = getGouvernorats();
@@ -32,13 +32,14 @@ function checkPassword(v, { prenom, nom, email }) {
 
 /** Inscription en 3 étapes : Vous -> Votre ville / association -> Bienvenue. */
 export default function SignupForm({ acct, setAcct }) {
-  const { loginDemo, login, isDemo } = useAuth();
+  const { loginDemo, isDemo } = useAuth();
   const [step, setStep] = useState(1);
   const [back, setBack] = useState(false);
   const [f, setF] = useState({ prenom: '', nom: '', email: '', password: '', ville: '', org: '', motif: '', tel: '', cgu: false });
   const [errs, setErrs] = useState({});
   const [show, setShow] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [renvoi, setRenvoi] = useState('idle'); // idle | loading | ok
   const heartRef = useRef(null);
   const typeRefs = useRef({});
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -82,9 +83,8 @@ export default function SignupForm({ acct, setAcct }) {
       if (isDemo) {
         const nom_complet = `${f.prenom.trim()} ${f.nom.trim()}`;
         loginDemo('citoyen', { prenom: f.prenom.trim(), first_name: f.prenom.trim(), nom: f.nom.trim(), last_name: f.nom.trim(), nom_complet, email: f.email, ville: f.ville, sous_titre: `Citoyen·ne · ${f.ville}` });
-      } else {
-        await login({ email: f.email, password: f.password });
       }
+      // Hors démo, le compte reste « En attente » jusqu'au clic sur le lien reçu par e-mail : pas de connexion ici.
       go(3);
     } catch (err) {
       setErrs(err.fields?.email ? { email: err.fields.email } : { cgu: err.message });
@@ -284,7 +284,43 @@ export default function SignupForm({ acct, setAcct }) {
         </section>
       )}
 
-      {step === 3 && (
+      {step === 3 && !isDemo && (
+        <section className="sl welcome" aria-labelledby="welcome-title" aria-live="polite">
+          <div className="bigheart" ref={heartRef} aria-hidden="true">
+            <MailCheck size={40} />
+          </div>
+          <h1 id="welcome-title">Vérifiez votre boîte mail</h1>
+          <p className="sub2">
+            Bienvenue {f.prenom.trim()} ! Nous avons envoyé un lien d’activation à <b>{f.email}</b>. Cliquez dessus pour activer votre compte, puis
+            connectez-vous.
+          </p>
+          <Button size="wide" variant="navy" to="/connexion" iconRight={ArrowRight}>
+            Aller à la connexion
+          </Button>
+          <p className="switch">
+            Rien reçu ? Regardez dans les courriers indésirables ou{' '}
+            <button
+              type="button"
+              className="lnk"
+              disabled={renvoi !== 'idle'}
+              onClick={async () => {
+                setRenvoi('loading');
+                try {
+                  await renvoyerVerification(f.email);
+                  setRenvoi('ok');
+                } catch {
+                  setRenvoi('idle');
+                }
+              }}
+            >
+              {renvoi === 'ok' ? 'lien renvoyé ✓' : renvoi === 'loading' ? 'envoi…' : 'renvoyer le lien'}
+            </button>
+            .
+          </p>
+        </section>
+      )}
+
+      {step === 3 && isDemo && (
         <section className="sl welcome" aria-labelledby="welcome-title" aria-live="polite">
           <div className="bigheart" ref={heartRef} aria-hidden="true">
             <Heart size={40} />

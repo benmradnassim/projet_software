@@ -31,8 +31,10 @@ class Publication(models.Model):
     titre = models.CharField(max_length=200, blank=True)
     contenu = models.TextField(blank=True)
     image = models.URLField(blank=True)
+    # Photo envoyée par l'auteur (`image` reste utilisé par les données de démo)
+    photo = models.ImageField(upload_to="publications/%Y/%m/", blank=True, null=True)
     # Contenu propre à chaque type de carte (besoins d'un appel urgent, options d'un sondage, lignes de dépenses…).
-    # Lecture seule dans l'API pour l'instant : rempli par les données de démo ou l'admin Django.
+    # Lecture seule dans l'API, sauf le sondage d'une question (construit depuis `options` et `duree_jours`).
     details = models.JSONField(null=True, blank=True)
     date_creation = models.DateTimeField(auto_now_add=True)
     date_modification = models.DateTimeField(auto_now=True)
@@ -44,3 +46,15 @@ class Publication(models.Model):
 
     def __str__(self):
         return self.titre or f"Publication #{self.pk}"
+
+
+class VotePublication(models.Model):
+    """Vote d'un utilisateur à une question : un seul par personne, `option` est l'indice de la réponse."""
+
+    publication = models.ForeignKey(Publication, on_delete=models.CASCADE, related_name="votes")
+    utilisateur = models.ForeignKey("api.Utilisateur", on_delete=models.CASCADE, related_name="votes_publications")
+    option = models.PositiveSmallIntegerField()
+    date_vote = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["publication", "utilisateur"], name="unique_vote_publication_utilisateur")]

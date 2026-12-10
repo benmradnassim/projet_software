@@ -5,6 +5,7 @@ django-cors-headers>=4.7,<5.0
 django-filter>=25.1,<26.0
 python-dotenv>=1.1,<2.0
 Pillow>=11.0,<14.0
-
-sentence-transformers
-scikit-learn
+pyotp>=2.9,<3.0
+# Fonctions d'IA des campagnes (comparer, suggérer des besoins) — installation lourde (PyTorch)
+# sentence-transformers
+# scikit-learn

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, BadgeCheck, Bell, Bookmark, CalendarPlus, Check, ChevronsLeftRight, Clock, EyeOff, FileText, Flag, HandHeart,
   Heart, Link as LinkIcon, MapPin, Megaphone, MessageCircle, Pencil, Pin, Quote, Share2, Sparkles, Trash2, TrendingUp, Trophy,
@@ -7,7 +7,7 @@ import {
 import { useAuth } from '../../../app/AuthContext';
 import { Avatar, AvatarStack, Button, DateBadge, Icon, Menu, ProgressBar, confetti, miniBurst, useToast } from '../../../design/components';
 import { useInView } from '../../../design/hooks';
-import { formatRelative, percent, tnd } from '../../../lib/format';
+import { formatRelative, percent, plural, tnd } from '../../../lib/format';
 import { basculerMerci, getTypes, modifierPublication, voter } from '../api';
 import Comments from './Comments';
 import { creerSignalement } from '../../signalements';
@@ -481,12 +481,14 @@ function ThanksBody({ post, head }) {
   return (
     <div className="in">
       {head}
+      <CampagneLiee post={post} />
       <div className="qt">
         <span className="q" aria-hidden="true">
           <Quote size={44} />
         </span>
         <p>{post.contenu}</p>
       </div>
+      <Photo post={post} />
       <span className="to">
         <Heart size={14} aria-hidden="true" /> Merci adressé à <b style={{ color: 'var(--navy)' }}>{post.details.destinataire}</b>
       </span>
@@ -529,36 +531,61 @@ function TransparencyBody({ post, head, visible }) {
   );
 }
 
-function PollBody({ post, head }) {
-  const [me, setMe] = useState(null);
+/** Photo jointe et lien vers la campagne, communs aux cartes écrites par la communauté. */
+function Photo({ post }) {
+  return post.image ? <img className="pc-photo" src={post.image} alt={`Publiée par ${post.auteur_nom}`} loading="lazy" /> : null;
+}
+
+function CampagneLiee({ post }) {
+  return post.campagne && post.campagne_titre ? (
+    <Link to={`/campagnes/${post.campagne}`} className="linkcamp">
+      <Megaphone size={14} aria-hidden="true" /> {post.campagne_titre}
+    </Link>
+  ) : null;
+}
+
+const finSondage = (d) => {
+  if (d.termine) return 'sondage terminé';
+  if (!d.date_fin) return d.fin;
+  const heures = Math.ceil((new Date(d.date_fin) - Date.now()) / 3600000);
+  if (heures <= 0) return 'sondage terminé';
+  return heures < 24 ? `se termine dans ${heures} h` : `se termine dans ${plural(Math.ceil(heures / 24), 'jour')}`;
+};
+
+function PollBody({ post, head, onDetails }) {
+  const toast = useToast();
+  const guard = useRequireAuth();
+  const [envoi, setEnvoi] = useState(false);
   const d = post.details;
-  const voted = me !== null;
+  const me = d.mon_vote ?? null;
+  const termine = d.termine || (d.date_fin && new Date(d.date_fin) <= Date.now());
+  const voted = me !== null || termine;
+  const choisir = (i) => {
+    setEnvoi(true);
+    voter(post.id, i)
+      .then(onDetails)
+      .catch((err) => toast(err?.message || 'Vote impossible pour le moment'))
+      .finally(() => setEnvoi(false));
+  };
   return (
     <div className="in">
       {head}
+      <CampagneLiee post={post} />
       <h3 id={`q-${post.id}`}>{post.titre}</h3>
+      <Photo post={post} />
       <div className={`opts${voted ? ' voted' : ''}`} role="group" aria-labelledby={`q-${post.id}`}>
         {d.options.map(([label, pct], i) => (
-          <button
-            key={label}
-            type="button"
-            className={`opt${me === i ? ' me' : ''}`}
-            disabled={voted}
-            aria-pressed={me === i}
-            onClick={() => {
-              setMe(i);
-              // TODO(API): pas encore de modèle sondage — voir features/publications/api.js
-              voter(post.id, i);
-            }}
-          >
+          <button key={label} type="button" className={`opt${me === i ? ' me' : ''}`} disabled={voted || envoi} aria-pressed={me === i} onClick={guard(() => choisir(i))}>
             <span className="fill" style={{ width: voted ? `${pct}%` : 0 }} />
             <span>{label}</span>
-            <span className="pct">{pct} %</span>
+            <span className="pct" aria-hidden={!voted}>
+              {pct} %
+            </span>
           </button>
         ))}
       </div>
       <div className="pmeta">
-        {d.votes + (voted ? 1 : 0)} votes · {d.fin}
+        {plural(d.votes, 'vote')} · {finSondage(d)}
       </div>
     </div>
   );
@@ -568,8 +595,10 @@ function StoryBody({ post, head }) {
   return (
     <div className="in">
       {head}
+      <CampagneLiee post={post} />
       {post.titre && <h3>{post.titre}</h3>}
       <p className="t">{post.contenu}</p>
+      <Photo post={post} />
     </div>
   );
 }
@@ -651,7 +680,7 @@ function EditForm({ post, onSaved, onCancel }) {
   );
 }
 
-export default function PostCard({ post: initial, compact, onDelete, gone, fresh, enterDelay = 0, className = '' }) {
+export default function PostCard({ post: initial, compact, onDelete, onUpdated, gone, fresh, enterDelay = 0, className = '' }) {
   const { user } = useAuth();
   const [ref, visible] = useInView({ threshold: 0.25 });
   const [post, setPost] = useState(initial);
@@ -681,7 +710,15 @@ export default function PostCard({ post: initial, compact, onDelete, gone, fresh
           />
         </>
       ) : (
-        <Body post={post} head={head} visible={visible} />
+        <Body
+          post={post}
+          head={head}
+          visible={visible}
+          onDetails={(details) => {
+            setPost((p) => ({ ...p, details }));
+            onUpdated?.({ ...post, details });
+          }}
+        />
       )}
       {!compact && (
         <Foot post={post} nbCommentaires={nbCommentaires} commentsOpen={commentsOpen} onToggleComments={() => setCommentsOpen((o) => !o)} />

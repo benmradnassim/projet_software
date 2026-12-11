@@ -19,6 +19,7 @@ export const STATUT_BADGES = {
   refuse: ['no', 'Refusé'],
   rejete: ['grey', 'Classé sans suite'],
   annulee: ['grey', 'Annulée'],
+  annule: ['grey', 'Annulé'],
   cloturee: ['grey', 'Terminée'],
   brouillon: ['wait', 'Brouillon'],
   actif: ['ok', 'Actif'],

@@ -5,17 +5,17 @@ import { Badge, Button, DataTable, PageHeader, Panel, SkeletonList, StatCard, Ta
 import { formatNumber, tnd } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { NeedsList, getBesoins } from '../../campagnes';
-import { confirmerDon, getModesPaiement, getResumeDonsRecus, listDepotsAttendus, listDonsRecus, receptionnerDepot } from '../api';
+import { getModesPaiement, getResumeDonsRecus, listDepotsAttendus, listDonsRecus, receptionnerDepot, verifierDon } from '../api';
 import '../dons.css';
 
 const MODES = { ...getModesPaiement(), carte: 'Carte' };
-const STATUTS = { confirme: ['ok', 'Confirmé'], en_attente: ['wait', 'À vérifier'] };
+const STATUTS = { confirme: ['ok', 'Confirmé'], en_attente: ['wait', 'À vérifier'], refuse: ['no', 'Refusé'], annule: ['grey', 'Annulé'] };
 
 export default function ReceivedDonationsPage() {
   const toast = useToast();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('type') === 'materiel' ? 'mat' : 'money');
-  // TODO(API): GET /api/dons/?campagne__organisateur=<moi> — voir features/dons/api.js (listDonsRecus, getResumeDonsRecus)
+  // GET /api/dons/?perimetre=recus — voir features/dons/api.js (listDonsRecus, getResumeDonsRecus)
   const { data: dons, loading, setData } = useApi(listDonsRecus, [], []);
   const { data: resume } = useApi(getResumeDonsRecus, []);
   // TODO(API): dons matériels — voir features/dons/api.js (listDepotsAttendus) et features/campagnes/api.js (getBesoins)
@@ -23,12 +23,26 @@ export default function ReceivedDonationsPage() {
   const { data: besoins } = useApi(() => getBesoins(1), []);
   const [flash, setFlash] = useState({});
 
-  const verify = (d) => {
-    // TODO(API): PATCH /api/dons/<id>/ — voir features/dons/api.js (confirmerDon)
-    confirmerDon(d.id);
-    setData((l) => l.map((x) => (x.id === d.id ? { ...x, statut: 'confirme' } : x)));
+  const [busy, setBusy] = useState(null);
+
+  // POST /api/dons/<id>/verifier/ { statut } — voir features/dons/api.js (verifierDon)
+  const decide = async (d, decision) => {
+    setBusy(d.id);
+    try {
+      await verifierDon(d.id, decision);
+    } catch (err) {
+      toast(err.message);
+      return;
+    } finally {
+      setBusy(null);
+    }
+    setData((l) => l.map((x) => (x.id === d.id ? { ...x, statut: decision } : x)));
+    if (decision === 'refuse') {
+      toast(`Don de ${d.donateur_nom} refusé`);
+      return;
+    }
     setFlash((f) => ({ ...f, [d.id]: 'ok-flash' }));
-    toast('Paiement D17 confirmé, reçu envoyé au donateur');
+    toast(`Don de ${d.donateur_nom} confirmé`);
   };
 
   const receive = (m) => {
@@ -98,9 +112,14 @@ export default function ReceivedDonationsPage() {
                     align: 'right',
                     render: (d) =>
                       d.statut === 'en_attente' && (
-                        <Button variant="navy" size="sm" onClick={() => verify(d)} aria-label={`Vérifier le don de ${d.donateur_nom}`}>
-                          Vérifier
-                        </Button>
+                        <span style={{ display: 'inline-flex', gap: 6 }}>
+                          <Button variant="ghost" size="sm" disabled={busy === d.id} onClick={() => decide(d, 'refuse')} aria-label={`Refuser le don de ${d.donateur_nom}`}>
+                            Refuser
+                          </Button>
+                          <Button variant="navy" size="sm" loading={busy === d.id} onClick={() => decide(d, 'confirme')} aria-label={`Confirmer le don de ${d.donateur_nom}`}>
+                            Confirmer
+                          </Button>
+                        </span>
                       ),
                   },
                 ]}

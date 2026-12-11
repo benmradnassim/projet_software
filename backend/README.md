@@ -70,6 +70,8 @@ L'historique est disponible pour les participations visibles par l'utilisateur c
 
 Les listes sont paginées; les organisateurs ne voient que leurs campagnes/événements et les citoyens uniquement leurs propres présences.
 
+Pour les dons, `POST /api/dons/` crée un don en attente (champs requis : `campagne`, `montant` strictement positif, `mode_paiement`). `GET /api/dons/` retourne les dons du citoyen connecté, ou pour un organisateur ses dons et ceux reçus sur ses campagnes ; `?perimetre=mes` ou `?perimetre=recus` restreint la liste. Le donateur peut annuler un don en attente avec `POST /api/dons/{id}/annuler/`. L'organisateur de la campagne peut confirmer ou refuser un don en attente avec `POST /api/dons/{id}/verifier/` et le corps `{"statut":"confirme"}` ou `{"statut":"refuse"}`. Une confirmation incrémente le montant collecté de la campagne dans la même transaction. Un don ne peut être ni modifié ni supprimé (`405`).
+
 ## Données de démonstration
 
 `python manage.py seed_demo` ajoute des données fictives pour les entités du diagramme. La commande peut être relancée et n'efface aucune donnée existante. Elle crée des comptes citoyens et organisateurs avec le mot de passe initial `MoubedraDemo2026!`, ainsi qu'un compte administrateur (`admin@moubedra.tn`) avec le mot de passe initial `MoubedraAdmin2026!`. Réservés au développement local : change ces mots de passe avant tout déploiement.

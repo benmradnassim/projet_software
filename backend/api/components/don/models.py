@@ -5,6 +5,7 @@ class Don(models.Model):
         EN_ATTENTE = "en_attente", "En attente"
         CONFIRME = "confirme", "Confirmé"
         REFUSE = "refuse", "Refusé"
+        ANNULE = "annule", "Annulé"
         REMBOURSE = "rembourse", "Remboursé"
 
     class ModePaiement(models.TextChoices):

@@ -37,10 +37,17 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
 
   const pay = async () => {
     setPaying(true);
-    // TODO(API): POST /api/dons/ { campagne, montant, mode_paiement } — voir features/dons/api.js (creerDon)
-    const d = await creerDon({ campagne: c.id, montant: amt, mode_paiement: pm, anonyme: anon, recurrent: rec, frais });
+    // POST /api/dons/ { campagne, montant, mode_paiement } — voir features/dons/api.js (creerDon)
+    let d;
+    try {
+      d = await creerDon({ campagne: c.id, montant: amt, mode_paiement: pm, anonyme: anon, recurrent: rec, frais });
+    } catch (err) {
+      toast(err.message);
+      return;
+    } finally {
+      setPaying(false);
+    }
     setDon(d);
-    setPaying(false);
     setSt(3);
     setTimeout(() => confetti(okRef.current), 300);
   };
@@ -207,7 +214,9 @@ export default function MoneyDonation({ campagne: c, initialAmount = 50 }) {
                     ? 'Validez le paiement dans votre application D17. Votre don apparaîtra « en attente » jusqu’à confirmation.'
                     : pm === 'virement'
                       ? 'Le RIB vous a été envoyé par e-mail. Votre don sera confirmé à réception.'
-                      : `Votre don est confirmé. ${impactText(amt)}`}
+                      : don?.statut === 'en_attente'
+                        ? `Votre don est enregistré et sera confirmé par l’association. ${impactText(amt)}`
+                        : `Votre don est confirmé. ${impactText(amt)}`}
                 </p>
                 <div className="receipt">
                   <div className="li3">

@@ -13,6 +13,7 @@ import {
 import { deleteCampagne, listToutesCampagnes, updateCampagne } from '../api';
 import { useApi } from '../../../lib/useApi';
 import { formatNumber } from '../../../lib/format';
+import AdminCampaignMap from '../components/AdminCampaignMap';
 import '../campagnes.css';
 
 // Statuts provenant du backend Django
@@ -631,6 +632,30 @@ await updateCampagne(editingId, {
         title="Gestion des campagnes"
         subtitle="Consultez, modifiez et supprimez les campagnes."
       />
+      <PageHeader
+        crumbs={['Administration', 'Campagnes']}
+        title="Gestion des campagnes"
+        subtitle="Consultez, modifiez et supprimez les campagnes."
+      />
+
+      {!error && !loading && data.length > 0 && (
+        <AdminCampaignMap campagnes={data} />
+      )}
+
+   
+
+
+
+
+
+
+
+
+
+
+
+
+
 
       {error ? (
         <div className="panel" role="alert">

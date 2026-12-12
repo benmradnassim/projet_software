@@ -68,14 +68,37 @@ export const getPointsDeControle = () => POINTS_DE_CONTROLE;
 
 /** Liste publique des campagnes publiées (statut « en cours »). */
 export async function listCampagnes() {
-  if (IS_DEMO) return mockResponse(campagnes);
-  const data = await api.get('/campagnes/');
+  
   // TODO(équipe): les campagnes clôturées (« Objectif atteint ») sont exclues de la liste publique — à confirmer
-  return unwrapList(data)
-    .filter((campagne) => campagne.statut === 'en_cours')
-    .map(versUI);
+   if (IS_DEMO) return mockResponse(campagnes);
+
+  const catalogue = new Map();
+  let page = 1;
+  let data;
+
+  do {
+    data = await api.get('/campagnes/', { params: { page } });
+
+    for (const campagne of unwrapList(data)) {
+      if (campagne.statut === 'en_cours') {
+        catalogue.set(campagne.id, versUI(campagne));
+      }
+    }
+
+    page += 1;
+  } while (data?.next);
+
+  return [...catalogue.values()];
+}
+export function suggererBesoins(data) {
+  return api.post('/campagnes/suggerer-besoins/', data);
 }
 
+
+
+export function comparerCampagne(data) {
+  return api.post('/campagnes/comparer/', data);
+}
 /** Détail d'une campagne (null si introuvable). */
 export async function getCampagne(id) {
   if (IS_DEMO) return mockResponse(trouver(id));
@@ -101,12 +124,39 @@ export function getCampagneDetails(id) {
   //   (voir backend/api/components/publication) ; les fonds nécessitent un modèle côté back.
   return mockResponse({ campagne: Number(id), ...DETAILS });
 }
+function convertirBesoins(campagne) {
+  if (!Array.isArray(campagne?.besoins)) return null;
+
+  const items = campagne.besoins
+    .filter(Array.isArray)
+    .map(([nom, quantite]) => ({
+      libelle: typeof nom === 'string' ? nom.trim() : '',
+      objectif: Number(quantite),
+      recu: 0,
+      icone: 'package',
+    }))
+    .filter(({ libelle, objectif }) =>
+      libelle && Number.isSafeInteger(objectif) && objectif > 0
+    );
+
+  if (!items.length) return null;
+
+  return {
+    items,
+    point_collecte: campagne.point_collecte?.trim() || '',
+    horaires: '',
+    suiviReceptions: false,
+  };
+}
+
 
 /** Besoins matériels d'une campagne (null si la campagne n'accepte pas de matériel). */
-export function getBesoins(id) {
+export async function getBesoins(id) {
   // TODO(API): le back stocke `besoins` sur la campagne ([libellé, quantité]) ; le format de l'interface
   //   (reçus, objectif, icône, point de collecte) reste à aligner — voir backend/api/components/campagne
-  return mockResponse(BESOINS[Number(id)] || null, 120);
+ 
+  if (IS_DEMO) return mockResponse(BESOINS[Number(id)] || null, 120);
+  return convertirBesoins(await getCampagne(id));
 }
 
 /* ---------- participations aux campagnes ---------- */
@@ -289,9 +339,17 @@ export async function listPresencesCampagnes(params = {}) {
 }
 
 /** Toutes les campagnes qui acceptent du matériel → { [id]: besoins } */
-export function listBesoins() {
+export  async function listBesoins() {
   // TODO(API): idem getBesoins
-  return mockResponse(BESOINS, 120);
+  if (IS_DEMO) return mockResponse(BESOINS, 120);
+
+  const catalogue = await listCampagnes();
+
+  return Object.fromEntries(
+    catalogue
+      .map((campagne) => [campagne.id, convertirBesoins(campagne)])
+      .filter(([, besoins]) => besoins !== null)
+  );
 }
 
 /* ---------- favoris (UI) ---------- */
@@ -310,8 +368,22 @@ export function toggleFavori(id) {
 /** Campagnes de l'organisateur connecté. */
 export async function listMesCampagnes() {
   if (IS_DEMO) return mockResponse(mesCampagnes);
-  const data = await api.get('/campagnes/mes-campagnes/');
-  return unwrapList(data).map(versUI);
+
+  const campagnes = new Map();
+  let page = 1;
+  let data;
+
+  do {
+    data = await api.get('/campagnes/mes-campagnes/', { params: { page } });
+
+    for (const campagne of unwrapList(data)) {
+      campagnes.set(campagne.id, versUI(campagne));
+    }
+
+    page += 1;
+  } while (data?.next);
+
+  return [...campagnes.values()];
 }
 
 /** Création d'une campagne (statut « brouillon »). data : champs du formulaire de l'assistant. */
@@ -379,10 +451,27 @@ export function getOrgDashboard() {
 export async function listToutesCampagnes() {
   if (IS_DEMO) {
     const ids = new Set(campagnes.map((c) => c.id));
-    return mockResponse([...campagnes, ...mesCampagnes.filter((c) => !ids.has(c.id))]);
+    return mockResponse([
+      ...campagnes,
+      ...mesCampagnes.filter((c) => !ids.has(c.id)),
+    ]);
   }
-  const data = await api.get('/campagnes/');
-  return unwrapList(data).map(versUI);
+
+  const catalogue = new Map();
+  let page = 1;
+  let data;
+
+  do {
+    data = await api.get('/campagnes/', { params: { page } });
+
+    for (const campagne of unwrapList(data)) {
+      catalogue.set(campagne.id, versUI(campagne));
+    }
+
+    page += 1;
+  } while (data?.next);
+
+  return [...catalogue.values()];
 }
 
 export function listCampagnesEnRevue() {
@@ -395,4 +484,35 @@ export function deciderRevue(id, decision) {
   // TODO(API): remplacer par POST /api/campagnes/<id>/publier/ (publier) — voir backend/api/components/campagne
   enRevue = enRevue.filter((c) => c.id !== id);
   return mockResponse({ id, decision }, 400);
+}
+
+
+
+//pour le GPS 
+
+export async function estimerTrajetCampagne(depart, destination, signal) {
+  const points = [depart, destination]
+    .map(([longitude, latitude]) => `${longitude},${latitude}`)
+    .join(';');
+
+  const reponse = await fetch(
+    `https://routing.openstreetmap.de/routed-car/route/v1/driving/${points}?overview=false`,
+    { signal, credentials: 'omit', referrerPolicy: 'no-referrer' }
+  );
+
+  if (!reponse.ok) {
+    throw new Error('Le service de trajet est indisponible. Réessayez plus tard.');
+  }
+
+  const data = await reponse.json();
+  const trajet = data.routes?.[0];
+
+  if (!Number.isFinite(trajet?.duration) || !Number.isFinite(trajet?.distance)) {
+    throw new Error('Aucun trajet en voiture trouvé entre ces deux points.');
+  }
+
+  return {
+    secondes: trajet.duration,
+    metres: trajet.distance,
+  };
 }

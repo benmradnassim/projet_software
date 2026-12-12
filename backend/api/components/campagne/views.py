@@ -12,6 +12,34 @@ from rest_framework.response import Response
 from api.models import Campagne
 from api.serializers.campagne import CampagnePhotoSerializer, CampagneSerializer
 from api.components.campagne.permissions import CampagnePermission
+import logging
+
+
+
+from api.components.campagne.similarity import (
+    ComparaisonCampagneSerializer,
+    comparer_campagnes,
+)
+
+logger = logging.getLogger(__name__)
+
+from api.components.campagne.suggestion_besoins import (
+    DonneesInsuffisantes,
+    SuggestionBesoinsSerializer,
+    entrainer_modele_besoins,
+    suggerer_articles,
+)
+
+
+
+
+
+
+
+
+
+
+
 
 
 class CampagneViewSet(viewsets.ModelViewSet):
@@ -39,6 +67,81 @@ class CampagneViewSet(viewsets.ModelViewSet):
 
         # Citoyen ou visiteur : uniquement les campagnes publiées
         return qs.filter(statut=Campagne.Statut.EN_COURS)
+
+
+
+    @action(detail=False, methods=["post"], url_path="comparer")
+    def comparer(self, request):
+        serializer = ComparaisonCampagneSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        campagnes = list(
+            Campagne.objects.filter(statut=Campagne.Statut.EN_COURS)
+            .exclude(pk=serializer.validated_data.get("campagne_id"))
+            .only("id", "titre", "description", "categorie")
+            .order_by("id")
+        )
+        if not campagnes:
+            return Response([])
+
+        try:
+            resultats = comparer_campagnes(
+                serializer.validated_data,
+                campagnes,
+            )
+        except (ImportError, OSError, RuntimeError):
+            logger.exception(
+                "Le modèle de comparaison des campagnes est indisponible."
+            )
+            return Response(
+                {
+                    "detail": (
+                        "Le modèle de similarité est indisponible. "
+                        "Réessayez plus tard."
+                    ),
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response(resultats)
+
+
+
+
+    @action(detail=False, methods=["post"], url_path="suggerer-besoins")
+    def suggerer_besoins(self, request):
+        serializer = SuggestionBesoinsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            modele, classes = entrainer_modele_besoins()
+            resultats = suggerer_articles(
+                modele,
+                classes,
+                **serializer.validated_data,
+            )
+        except DonneesInsuffisantes as erreur:
+            return Response(
+                {"detail": str(erreur)},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        except ImportError:
+            return Response(
+                {"detail": "La bibliothèque scikit-learn est indisponible."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response(resultats)
+
+
+
+
+
+
+
+
+
+
+    
 
     def perform_create(self, serializer):
         # Le propriétaire est automatiquement l'utilisateur connecté.

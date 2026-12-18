@@ -33,6 +33,8 @@ class DemandeParticipationEvenement(models.Model):
     adresse = models.CharField(max_length=255, blank=True, default="")
     statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.EN_ATTENTE)
     code_qr = models.UUIDField(null=True, blank=True, default=None, unique=True, editable=False)
+    date_arrivee = models.DateTimeField(null=True, blank=True)
+    points_attribues = models.BooleanField(default=False, editable=False)
 
     class Meta:
         constraints = [

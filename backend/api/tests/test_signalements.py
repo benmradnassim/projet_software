@@ -80,11 +80,15 @@ class SignalementsTests(APITestCase):
     def test_statut_non_modifiable_par_le_declarant(self):
         s = self.signalement(self.citoyen)
         self.client.force_authenticate(self.citoyen)
-        r = self.client.patch(f"{URL}{s.id}/", {"statut": "resolu", "description": "Précision"}, format="json")
-        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        # Aucune modification directe : la décision passe uniquement par /traiter/ (admin)
+        # et la réponse par /reponse/ (organisateur).
+        description = s.description
+        for methode in (self.client.patch, self.client.put):
+            r = methode(f"{URL}{s.id}/", {"statut": "resolu", "description": "Précision"}, format="json")
+            self.assertEqual(r.status_code, status.HTTP_405_METHOD_NOT_ALLOWED, r.data)
         s.refresh_from_db()
         self.assertEqual(s.statut, Signalement.Statut.EN_ATTENTE)
-        self.assertEqual(s.description, "Précision")
+        self.assertEqual(s.description, description)
 
     def test_annulation_d_un_signalement_en_attente(self):
         s = self.signalement(self.citoyen)

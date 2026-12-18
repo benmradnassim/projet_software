@@ -5,7 +5,7 @@ import { Badge, Button, EmptyState, PageHeader, Panel, SkeletonList, StatCard, S
 import { formatDate, tnd } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { listBesoins, listCampagnes } from '../../campagnes';
-import { getModesPaiement, getResumeMesDons, listMesDons, listMesDonsMateriels } from '../api';
+import { annulerDon, getModesPaiement, getResumeMesDons, listMesDons, listMesDonsMateriels } from '../api';
 import MaterialProgress from '../components/MaterialProgress';
 import '../dons.css';
 
@@ -16,8 +16,23 @@ export default function MyDonationsPage() {
   const toast = useToast();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('onglet') === 'materiel' ? 'mat' : 'all');
-  // TODO(API): GET /api/dons/ — voir features/dons/api.js (listMesDons, getResumeMesDons)
-  const { data: dons, loading } = useApi(listMesDons, [], []);
+  // GET /api/dons/?perimetre=mes — voir features/dons/api.js (listMesDons, getResumeMesDons)
+  const { data: dons, loading, setData: setDons } = useApi(listMesDons, [], []);
+  const [busy, setBusy] = useState(null);
+
+  // POST /api/dons/<id>/annuler/ — seul un don encore en attente peut être annulé
+  const annuler = async (d) => {
+    setBusy(d.id);
+    try {
+      await annulerDon(d.id);
+      setDons((l) => l.map((x) => (x.id === d.id ? { ...x, statut: 'annule' } : x)));
+      toast('Don annulé');
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      setBusy(null);
+    }
+  };
   const { data: resume } = useApi(getResumeMesDons, []);
   // TODO(API): pas encore de modèle « don matériel » — voir features/dons/api.js (listMesDonsMateriels)
   const { data: mats } = useApi(listMesDonsMateriels, [], []);
@@ -119,11 +134,11 @@ export default function MyDonationsPage() {
                       <Button variant="ghost" size="sm" icon={Download} onClick={() => toast('Le reçu PDF sera disponible une fois l’API branchée')}>
                         Reçu
                       </Button>
-                    ) : (
-                      <Button variant="ghost" size="sm" onClick={() => toast('Nouvelle demande de paiement envoyée à D17')}>
-                        Relancer D17
+                    ) : d.statut === 'en_attente' ? (
+                      <Button variant="ghost" size="sm" loading={busy === d.id} loadingText="…" onClick={() => annuler(d)} aria-label={`Annuler le don de ${tnd(d.montant)}`}>
+                        Annuler
                       </Button>
-                    )}
+                    ) : null}
                   </li>
                 );
               })}

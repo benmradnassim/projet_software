@@ -23,6 +23,7 @@ function bucket(p) {
 function badge(p) {
   if (p.statut === 'en_attente') return ['wait', 'En attente'];
   if (p.statut === 'refusee') return ['no', `Refusée${p.raison ? ` · ${p.raison}` : ''}`];
+  if (p.presence_validee || p.date_arrivee) return ['ok', 'Présence enregistrée'];
   if (p.evenement_detail?.statut === 'termine') return ['grey', 'Terminée · merci !'];
   return ['ok', 'Acceptée'];
 }
@@ -37,7 +38,7 @@ export default function MyParticipationsPage() {
   const [tab, setTab] = useState('up');
   const [cancelled, setCancelled] = useState(() => new Set());
   const [editing, setEditing] = useState(null);
-  const [qrId, setQrId] = useState(null);
+  const [qrParticipation, setQrParticipation] = useState(null);
   const cle = (p) => `${p.type_liste}-${p.id}`;
   const count = (k) => data.filter((p) => bucket(p) === k).length;
   const list = data.filter((p) => bucket(p) === tab);
@@ -130,9 +131,14 @@ export default function MyParticipationsPage() {
                       )}
                     </div>
                     <Badge tone={tone}>{label}</Badge>
-                    {tab === 'up' && !estCampagne && (
-                      <Button variant="navy" size="sm" icon={QrCode} onClick={() => setQrId(p.id)}>
-                        QR code
+                    {p.statut === 'acceptee' && !p.presence_validee && !p.date_arrivee && (
+                      <Button
+                        variant="navy"
+                        size="sm"
+                        icon={QrCode}
+                        onClick={() => setQrParticipation({ id: p.id, type: estCampagne ? 'campagne' : 'evenement' })}
+                      >
+                        Mon QR
                       </Button>
                     )}
                     {tab !== 'wait' && estCampagne && (
@@ -168,7 +174,12 @@ export default function MyParticipationsPage() {
         onSubmit={saveEdit}
         submitLabel="Enregistrer"
       />
-      <QrCodeModal open={!!qrId} onClose={() => setQrId(null)} participationId={qrId} />
+      <QrCodeModal
+        open={!!qrParticipation}
+        onClose={() => setQrParticipation(null)}
+        participationId={qrParticipation?.id}
+        type={qrParticipation?.type}
+      />
     </div>
   );
 }

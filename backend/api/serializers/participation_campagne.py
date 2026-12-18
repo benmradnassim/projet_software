@@ -3,6 +3,9 @@ from rest_framework import serializers
 from api.models import DemandeParticipationCampagne
 
 class DemandeParticipationCampagneSerializer(serializers.ModelSerializer):
+    presence_validee = serializers.SerializerMethodField()
+    utilisateur_nom = serializers.SerializerMethodField()
+
     class Meta:
         model = DemandeParticipationCampagne
         fields = [
@@ -19,8 +22,29 @@ class DemandeParticipationCampagneSerializer(serializers.ModelSerializer):
             "adresse",
             "statut",
             "code_qr",
+            "presence_validee",
+            "date_arrivee",
+            "utilisateur_nom",
         ]
-        read_only_fields = ["id", "utilisateur", "date_demande", "statut", "code_qr"]
+        read_only_fields = ["id", "utilisateur", "date_demande", "statut", "code_qr", "presence_validee", "date_arrivee"]
+
+    def get_presence_validee(self, obj):
+        return obj.date_arrivee is not None
+
+    def get_utilisateur_nom(self, obj):
+        user = obj.utilisateur
+        return getattr(user, "nom_complet", "") or user.email
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if (
+            instance.statut != DemandeParticipationCampagne.Statut.ACCEPTEE
+            or request is None
+            or instance.utilisateur_id != request.user.id
+        ):
+            data["code_qr"] = None
+        return data
 
     def validate(self, attrs):
         request = self.context.get("request")

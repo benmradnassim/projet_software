@@ -19,6 +19,9 @@ export const DEMO_USERS = {
     date_inscription: '2026-09-12T10:00:00+01:00',
     statut: 'actif',
     role: 'citoyen',
+    points: 0,
+    presences_validees: 0,
+    badges: [],
     nom_organisation: '',
     date_validation: null,
     couleur: '#d9472b', // UI

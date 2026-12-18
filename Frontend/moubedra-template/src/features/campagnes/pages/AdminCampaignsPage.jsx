@@ -632,30 +632,10 @@ await updateCampagne(editingId, {
         title="Gestion des campagnes"
         subtitle="Consultez, modifiez et supprimez les campagnes."
       />
-      <PageHeader
-        crumbs={['Administration', 'Campagnes']}
-        title="Gestion des campagnes"
-        subtitle="Consultez, modifiez et supprimez les campagnes."
-      />
 
       {!error && !loading && data.length > 0 && (
         <AdminCampaignMap campagnes={data} />
       )}
-
-   
-
-
-
-
-
-
-
-
-
-
-
-
-
 
       {error ? (
         <div className="panel" role="alert">

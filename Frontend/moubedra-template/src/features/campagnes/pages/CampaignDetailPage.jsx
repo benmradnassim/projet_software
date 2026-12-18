@@ -10,6 +10,9 @@ import { useAuth } from '../../../app/AuthContext';
 import { demanderParticipationCampagne, getBesoins, getCampagne, getCampagneDetails, getMaParticipationCampagne } from '../api';
 import { isTerminee, pctCampagne } from '../components/CampaignCard';
 import NeedsList, { articlesManquants } from '../components/NeedsList';
+import CampaignReadButton from '../components/CampaignReadButton';
+import CampaignJourneyButton from '../components/CampaignJourneyButton';
+import { IS_DEMO } from '../../../lib/api';
 import '../campagnes.css';
 
 /** Paragraphes + **gras** depuis la description. */
@@ -175,6 +178,9 @@ export default function CampaignDetailPage() {
   const { data: evenements } = useApi(() => listEvenements({ campagne: id }), [id], []);
   const { data: donateurs } = useApi(() => listDonateursCampagne(id), [id], []);
   const [tab, setTab] = useState('story');
+
+const [photoOuverte, setPhotoOuverte] = useState(false);
+
   const [mode, setMode] = useState('money');
   const [ring, setRing] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
@@ -271,6 +277,81 @@ export default function CampaignDetailPage() {
     panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+
+
+const objectif = Number(c.objectif_montant);
+const collecte = Number(c.montant_collecte ?? 0);
+
+const etapesReelles = [
+  ...(c.date_debut
+    ? [{ title: 'Début de la campagne', info: formatDate(c.date_debut) }]
+    : []),
+  ...(objectif > 0 && collecte >= objectif
+    ? [{ title: 'Objectif atteint', info: `${tnd(collecte)} collectés` }]
+    : []),
+];
+
+if (c.statut === 'cloturee') {
+  etapesReelles.push({ title: 'Campagne clôturée' });
+} else if (c.statut === 'annulee') {
+  etapesReelles.push({ title: 'Campagne annulée' });
+} else if (c.date_fin) {
+  etapesReelles.push({
+    title: 'Date de fin prévue',
+    info: formatDate(c.date_fin),
+    future: true,
+  });
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   const content = {
     story: details && (
       <>
@@ -278,7 +359,17 @@ export default function CampaignDetailPage() {
           <RichText text={c.description} />
         </Panel>
         <Panel title="Avancement du projet" style={{ marginTop: 16 }}>
-          <Timeline items={details.avancement.map((a) => ({ title: a.titre, info: a.info.replace('{objectif}', tnd(c.objectif_montant)), future: a.futur }))} />
+         <Timeline
+  items={
+    IS_DEMO
+      ? details.avancement.map((etape) => ({
+          title: etape.titre,
+          info: etape.info.replace('{objectif}', tnd(c.objectif_montant)),
+          future: etape.futur,
+        }))
+      : etapesReelles
+  }
+/>
         </Panel>
       </>
     ),
@@ -299,23 +390,86 @@ export default function CampaignDetailPage() {
         </div>
       </Panel>
     ),
-    mat: besoins && (
+
+
+        mat: besoins && (
       <div className="g2" style={{ gridTemplateColumns: '1.3fr 1fr' }}>
-        <Panel title="Ce qui manque encore" action={<Badge tone="wait">{articlesManquants(besoins)} articles</Badge>}>
+        <Panel
+          title={besoins.suiviReceptions === false ? 'Articles demandés' : 'Ce qui manque encore'}
+          action={<Badge tone="wait">{articlesManquants(besoins)} articles</Badge>}
+        >
           <NeedsList besoins={besoins} />
         </Panel>
+
         <Panel title="Où déposer ?">
-          <MapPreview height={130} compact label={`Point de collecte : ${besoins.point_collecte}`} />
-          <p style={{ marginTop: 10, fontWeight: 700, color: 'var(--navy)' }}>{besoins.point_collecte}</p>
-          <p className="cap4">
-            <Clock3 size={14} aria-hidden="true" /> {besoins.horaires}
+          {besoins.point_collecte && (
+            <MapPreview
+              height={130}
+              compact
+              label={`Point de collecte : ${besoins.point_collecte}`}
+            />
+          )}
+
+          <p style={{ marginTop: 10, fontWeight: 700, color: 'var(--navy)' }}>
+            {besoins.point_collecte || 'Point de collecte non renseigné'}
           </p>
+
+          <CampaignJourneyButton
+            key={c.id}
+            ville={
+              c.ville?.trim() ||
+              besoins.point_collecte?.split(',').slice(1).pop()?.trim() ||
+              ''
+            }
+          />
+
+          {besoins.horaires && (
+            <p className="cap4">
+              <Clock3 size={14} aria-hidden="true" /> {besoins.horaires}
+            </p>
+          )}
+
           <Button block icon={Package} style={{ marginTop: 14 }} onClick={goMaterial}>
             Je donne du matériel
           </Button>
         </Panel>
       </div>
     ),
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+
     funds: details && (
       <Panel
         title="Où va votre argent ?"
@@ -379,19 +533,74 @@ export default function CampaignDetailPage() {
       <div className="dg">
         <div>
           <div className="cover2">
-            <img src={c.image} alt="" style={{ objectPosition: c.image_position }} />
-            <span className="tg">{c.categorie}</span>
-          </div>
-          <div className="gal">
-            <img src={c.image} alt="Photo de la campagne" style={{ objectPosition: '20% 50%' }} loading="lazy" />
-            {details?.galerie.map((g) => (
-              <img key={g} src={g} alt="Photo de terrain" loading="lazy" />
-            ))}
-            <button type="button" onClick={() => toast('La galerie complète arrive bientôt')}>
-              +{details?.photos_supplementaires ?? 0} photos
-            </button>
-          </div>
+  {!IS_DEMO && c.image ? (
+    <button
+      type="button"
+      aria-label="Agrandir la photo de la campagne"
+      onClick={() => setPhotoOuverte(true)}
+      style={{
+        display: 'block',
+        width: '100%',
+        padding: 0,
+        border: 0,
+        background: 'transparent',
+        cursor: 'zoom-in',
+      }}
+    >
+      <img src={c.image} alt="" style={{ objectPosition: c.image_position }} />
+    </button>
+  ) : (
+    <img src={c.image} alt="" style={{ objectPosition: c.image_position }} />
+  )}
+
+  <span className="tg">{c.categorie}</span>
+</div>
+                    {IS_DEMO && (
+            <div className="gal">
+              <img
+                src={c.image}
+                alt="Photo de la campagne"
+                style={{ objectPosition: '20% 50%' }}
+                loading="lazy"
+              />
+              {details?.galerie.map((g) => (
+                <img key={g} src={g} alt="Photo de terrain" loading="lazy" />
+              ))}
+              <button type="button" onClick={() => toast('La galerie complète arrive bientôt')}>
+                +{details?.photos_supplementaires ?? 0} photos
+              </button>
+            </div>
+          )}
+
+          {!IS_DEMO && c.image && (
+            <>
+
+
+              <Modal
+                open={photoOuverte}
+                onClose={() => setPhotoOuverte(false)}
+                title="Photo de la campagne"
+                width={900}
+              >
+                <img
+                  src={c.image}
+                  alt={`Photo de la campagne « ${c.titre} »`}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    maxHeight: '70vh',
+                    objectFit: 'contain',
+                    borderRadius: 12,
+                  }}
+                />
+              </Modal>
+            </>
+          )}
+                    
           <h1 className="dtitle">{c.titre}</h1>
+       
+<CampaignReadButton key={c.id} campagne={c} />
+
           <div className="dmeta">
             <Badge tone={done ? 'grey' : 'ok'}>● {done ? 'Terminée' : 'En cours'}</Badge>
             <span>
@@ -403,7 +612,17 @@ export default function CampaignDetailPage() {
             <span>
               <BadgeCheck size={16} aria-hidden="true" /> {c.organisation}
             </span>
-            <button type="button" onClick={() => toast('Lien copié, prêt à partager sur WhatsApp')}>
+            <button   type="button"
+  onClick={async () => {
+    try {
+      const lienAffiche = new URL(`/campagnes/${c.id}/affiche`, window.location.origin);
+      await navigator.clipboard.writeText(lienAffiche.href);
+      toast('Lien de la campagne copié.');
+    } catch {
+      toast('Copie impossible. Tu peux copier le lien dans la barre d’adresse.');
+    }
+  }}
+>
               <Share2 size={16} aria-hidden="true" /> Partager
             </button>
           </div>

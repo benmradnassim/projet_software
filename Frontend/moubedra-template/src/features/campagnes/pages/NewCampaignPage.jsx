@@ -7,6 +7,7 @@ import { formatNumber } from '../../../lib/format';
 import { getGouvernorats } from '../../auth';
 import { PHOTO_TYPES, createCampagne, getCategories, updateCampagne, uploadPhotoCampagne, verifierPhoto } from '../api';
 import CampaignCard from '../components/CampaignCard';
+import SuggestedNeeds from '../components/SuggestedNeeds';
 import '../campagnes.css';
 
 const CATS = getCategories();
@@ -281,6 +282,10 @@ export default function NewCampaignPage() {
                 </div>
                 <Select label="Ville" value={d.ville} onChange={set('ville')} options={GOV} style={{ width: '100%' }} />
                 <Textarea label="Description" placeholder="Qui aidez-vous, comment, et ce que change chaque don…" value={d.description} onChange={set('description')} />
+
+
+
+
               </>
             )}
             {st === 2 && (
@@ -304,6 +309,15 @@ export default function NewCampaignPage() {
                 <p className="cap4" style={{ marginBottom: 8 }}>
                   Les citoyens pourront donner ces articles au lieu de l’argent.
                 </p>
+                <SuggestedNeeds
+  titre={d.titre}
+  description={d.description}
+  articles={besoins.map(([nom]) => nom)}
+  onAjouter={(article) => setD((x) => ({
+    ...x,
+    besoins: [...x.besoins, [article, '']],
+  }))}
+/>
                 {d.besoins.map((b, i) => (
                   <div className="needrow" key={i}>
                     <input

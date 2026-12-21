@@ -6,6 +6,7 @@ import { formatNumber, tnd } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { NeedsList, getBesoins } from '../../campagnes';
 import { getModesPaiement, getResumeDonsRecus, listDepotsAttendus, listDonsRecus, receptionnerDepot, verifierDon } from '../api';
+import { telechargerCsvDons } from '../exportCsv';
 import '../dons.css';
 
 const MODES = { ...getModesPaiement(), carte: 'Carte' };
@@ -45,6 +46,16 @@ export default function ReceivedDonationsPage() {
     toast(`Don de ${d.donateur_nom} confirmé`);
   };
 
+  const exporterCsv = () => {
+    if (!dons.length) {
+      toast('Aucun don à exporter pour le moment.');
+      return;
+    }
+    const statuts = Object.fromEntries(Object.entries(STATUTS).map(([cle, [, libelle]]) => [cle, libelle]));
+    telechargerCsvDons(dons, { modes: MODES, statuts });
+    toast(`${dons.length} don(s) exporté(s)`);
+  };
+
   const receive = (m) => {
     receptionnerDepot(m.id);
     setDepots((l) => l.map((x) => (x.id === m.id ? { ...x, recu: true } : x)));
@@ -58,7 +69,7 @@ export default function ReceivedDonationsPage() {
         title="Dons reçus"
         subtitle="Argent et matériel, tout est tracé pour la transparence."
         actions={
-          <Button variant="ghost" size="sm" icon={Download} onClick={() => toast('Export CSV en préparation')}>
+          <Button variant="ghost" size="sm" icon={Download} disabled={loading} onClick={exporterCsv}>
             Exporter CSV
           </Button>
         }

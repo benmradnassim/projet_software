@@ -98,6 +98,20 @@ class Command(BaseCommand):
             ("Thé et compagnie pour nos aînés", "Solidarité", "Sousse", "rania.mabrouk@example.tn", 4000, 2100, 20, "Des visites régulières, des jeux et des moments partagés pour rompre l’isolement des aînés.", "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=1000&q=85"),
             ("Caravane de dépistage gratuit", "Santé", "Siliana", "sami.chaabane@example.tn", 7000, 1200, 25, "Une caravane médicale parcourt les villages pour dépister gratuitement le diabète et l’hypertension.", "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1000&q=85"),
         ]
+        # Besoins matériels et point de collecte : utilisés par la fiche
+        # campagne et par la suggestion d'articles.
+        campaign_needs = {
+            "Un cartable pour chaque rêve": ([["Cartables", "40"], ["Cahiers", "200"], ["Stylos", "300"]], "Maison des jeunes, Sfax"),
+            "Des repas chauds, des cœurs légers": ([["Couscous", "50 kg"], ["Huile", "30 L"], ["Conserves", "100"]], "Local du Croissant-Rouge, Tunis"),
+            "Nos plages, notre héritage": ([["Sacs poubelle", "200"], ["Gants", "100"], ["Bouteilles d'eau", "150"]], "Corniche de Mahdia"),
+            "Un jardin partagé pour tous": ([["Graines", "50 sachets"], ["Arrosoirs", "10"], ["Gants", "30"]], "Parc municipal, La Marsa"),
+            "Une bibliothèque au cœur du village": ([["Livres", "500"], ["Étagères", "12"], ["Cahiers", "100"]], "École primaire, Kairouan"),
+            "Des visites qui réchauffent": ([["Couvertures", "40"], ["Jeux de société", "15"]], "Centre social, Nabeul"),
+            "Un toit sûr après les pluies": ([["Tôles", "60"], ["Couvertures", "80"], ["Bâches", "40"]], "Délégation de Jendouba"),
+            "Un vélo pour aller à l’école": ([["Vélos", "30"], ["Casques", "30"], ["Cartables", "30"]], "Lycée de Gafsa"),
+            "Thé et compagnie pour nos aînés": ([["Couvertures", "30"], ["Jeux de société", "10"], ["Thé", "10 kg"]], "Maison de retraite, Sousse"),
+            "Caravane de dépistage gratuit": ([["Bandelettes de glycémie", "1000"], ["Tensiomètres", "10"], ["Bouteilles d'eau", "200"]], "Dispensaire de Siliana"),
+        }
         campaigns = []
         created_campaigns = 0
         for title, category, city, organizer_email, goal, raised, days, description, image in campaigns_data:
@@ -113,9 +127,20 @@ class Command(BaseCommand):
                     "montant_collecte": Decimal(raised),
                     "statut": Campagne.Statut.EN_COURS,
                     "image": image,
+                    "ville": city,
+                    "besoins": campaign_needs.get(title, ([], ""))[0],
+                    "point_collecte": campaign_needs.get(title, ([], ""))[1],
                 },
             )
             fields_to_update = []
+            # Rattrapage des campagnes créées par un ancien seed (ville vide :
+            # elles n'apparaissaient pas sur la carte). Seuls les champs vides
+            # sont complétés : une modification faite à la main est conservée.
+            needs, collection_point = campaign_needs.get(title, ([], ""))
+            for field, value in (("ville", city), ("besoins", needs), ("point_collecte", collection_point)):
+                if value and not getattr(campaign, field):
+                    setattr(campaign, field, value)
+                    fields_to_update.append(field)
             if campaign.organisateur_id != people[organizer_email].id:
                 campaign.organisateur = people[organizer_email]
                 fields_to_update.append("organisateur")

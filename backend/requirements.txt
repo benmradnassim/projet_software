@@ -6,6 +6,10 @@ django-filter>=25.1,<26.0
 python-dotenv>=1.1,<2.0
 Pillow>=11.0,<14.0
 pyotp>=2.9,<3.0
-# Fonctions d'IA des campagnes (comparer, suggérer des besoins) — installation lourde (PyTorch)
-# sentence-transformers
-# scikit-learn
+# IA : comparaison et suggestion de besoins des campagnes (Mariem),
+# modération des publications (transformers). Installation lourde (PyTorch, CPU).
+# Le modèle est téléchargé dans le cache Hugging Face au premier appel.
+torch>=2.16,<3.0
+transformers>=5.27,<6.0
+sentence-transformers>=6.3,<7.0
+scikit-learn>=1.9,<2.0

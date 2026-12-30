@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, IS_DEMO, clearTokens, getTokens, setTokens } from '../lib/api';
-import { DEMO_USERS, connexion, getProfil } from '../features/auth';
+import { DEMO_USERS, connexion, connexion2fa, getProfil } from '../features/auth';
 
 /**
  * Session de l'utilisateur.
@@ -9,7 +9,9 @@ import { DEMO_USERS, connexion, getProfil } from '../features/auth';
  * Le rôle 'utilisateur' du backend est traité comme 'citoyen'.
  *
  * - VITE_DEMO=true  : aucune requête ; connexion démo par rôle (loginDemo / switchRole).
- * - VITE_DEMO=false : POST /api/auth/connexion/ (JWT) puis GET /api/utilisateurs/<id>/.
+ * - VITE_DEMO=false : POST /api/auth/connexion/ (JWT) puis GET /api/utilisateurs/moi/.
+ *   Si la double authentification est activée, `login` renvoie { deuxFacteurs: true, jeton_2fa }
+ *   et la connexion se termine avec `login2fa({ jeton_2fa, code })`.
  */
 
 export const ROLES = ['citoyen', 'organisateur', 'admin'];
@@ -78,6 +80,13 @@ export function AuthProvider({ children }) {
     return next;
   }, []);
 
+  const ouvrirSession = useCallback(async (jetons) => {
+    setTokens(jetons);
+    const profil = await getProfil();
+    setUser(profil);
+    return profil;
+  }, []);
+
   const login = useCallback(
     async ({ email, password }) => {
       if (IS_DEMO) {
@@ -87,14 +96,15 @@ export function AuthProvider({ children }) {
         const role = ROLES.find((r) => email.toLowerCase().startsWith(r)) || 'citoyen';
         return loginDemo(role);
       }
-      const jetons = await connexion({ email, password });
-      setTokens(jetons);
-      const profil = await getProfil();
-      setUser(profil);
-      return profil;
+      const reponse = await connexion({ email, password });
+      if (reponse['2fa_requise']) return { deuxFacteurs: true, jeton_2fa: reponse.jeton_2fa };
+      return ouvrirSession(reponse);
     },
-    [loginDemo],
+    [loginDemo, ouvrirSession],
   );
+
+  /** Étape 2 de la connexion : code à 6 chiffres de l'application d'authentification. */
+  const login2fa = useCallback(async ({ jeton_2fa, code }) => ouvrirSession(await connexion2fa({ jeton_2fa, code })), [ouvrirSession]);
 
   const logout = useCallback(() => {
     clearTokens();
@@ -118,12 +128,13 @@ export function AuthProvider({ children }) {
       isDemo: IS_DEMO,
       homePath: homePath(role),
       login,
+      login2fa,
       loginDemo,
       logout,
       switchRole,
       updateUser,
     };
-  }, [user, ready, login, loginDemo, logout, switchRole, updateUser]);
+  }, [user, ready, login, login2fa, loginDemo, logout, switchRole, updateUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -40,14 +40,14 @@ class InscriptionTests(APITestCase):
 
     donnees = {"email": "nour@example.tn", "password": MDP, "nom": "Saada", "prenom": "Nour", "telephone": "+216 20 000 000"}
 
-    def test_creation_reussie_avec_message_role_citoyen_statut_actif_mdp_hache(self):
+    def test_creation_reussie_avec_message_role_citoyen_en_attente_mdp_hache(self):
         reponse = self.client.post(INSCRIPTION, self.donnees, format="json")
         self.assertEqual(reponse.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(reponse.data["message"], "Votre compte a été créé avec succès.")
+        self.assertIn("Cliquez sur le lien envoyé par e-mail", reponse.data["message"])
         sans_mot_de_passe(self, reponse.data)
         user = Utilisateur.objects.get(email="nour@example.tn")
         self.assertEqual(user.role, Utilisateur.Role.CITOYEN)
-        self.assertEqual(user.statut, Utilisateur.Statut.ACTIF)
+        self.assertEqual(user.statut, Utilisateur.Statut.EN_ATTENTE)
         self.assertNotEqual(user.password, MDP)
         self.assertTrue(user.check_password(MDP))
         self.assertEqual(user.telephone, "+216 20 000 000")
@@ -78,7 +78,7 @@ class InscriptionTests(APITestCase):
         self.assertEqual(reponse.status_code, status.HTTP_201_CREATED)
         user = Utilisateur.objects.get(email="nour@example.tn")
         self.assertEqual(user.role, Utilisateur.Role.CITOYEN)
-        self.assertEqual(user.statut, Utilisateur.Statut.ACTIF)
+        self.assertEqual(user.statut, Utilisateur.Statut.EN_ATTENTE)
 
     def test_mot_de_passe_trop_faible_refuse(self):
         reponse = self.client.post(INSCRIPTION, {**self.donnees, "password": "123"}, format="json")

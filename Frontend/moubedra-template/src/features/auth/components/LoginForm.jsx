@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check, CircleAlert, Eye, EyeOff, FlaskConical, Lock, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Eye, EyeOff, FlaskConical, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { ROLES, ROLE_LABELS, homePath, useAuth } from '../../../app/AuthContext';
 import { Button, FloatingField, useToast } from '../../../design/components';
+import { renvoyerVerification } from '../api';
 
 export const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
@@ -16,7 +17,7 @@ export function EyeToggle({ shown, onToggle }) {
 }
 
 export default function LoginForm() {
-  const { login, isDemo } = useAuth();
+  const { login, login2fa, isDemo } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -27,8 +28,59 @@ export default function LoginForm() {
   const [formErr, setFormErr] = useState('');
   const [status, setStatus] = useState('idle'); // idle | loading | ok
   const [shake, setShake] = useState(0);
+  const [errCode, setErrCode] = useState(''); // code renvoyé par le back (email_non_verifie, compte_verrouille…)
+  const [jeton2fa, setJeton2fa] = useState(''); // présent : étape 2, code de l'application d'authentification
+  const [code, setCode] = useState('');
+  const [renvoi, setRenvoi] = useState('idle'); // idle | loading | ok
   const emailRef = useRef(null);
   const passRef = useRef(null);
+
+  const reussite = (user) => {
+    setStatus('ok');
+    setTimeout(() => navigate(state?.from || homePath(user.role), { replace: true }), 800);
+  };
+
+  const echec = (err, fallback) => {
+    setStatus('idle');
+    setFormErr(err.message || fallback);
+    setErrCode(err.data?.code || '');
+    setShake((s) => s + 1);
+    // Jeton intermédiaire expiré ou compte verrouillé : retour à l'étape du mot de passe.
+    if (['jeton_2fa_invalide', 'compte_verrouille'].includes(err.data?.code)) {
+      setJeton2fa('');
+      setCode('');
+    }
+  };
+
+  const submitCode = async (e) => {
+    e.preventDefault();
+    const c = code.replace(/\s/g, '');
+    setFormErr('');
+    if (!/^\d{6}$/.test(c)) {
+      setErrs({ code: 'Entrez les 6 chiffres affichés dans votre application.' });
+      return;
+    }
+    setErrs({});
+    setStatus('loading');
+    try {
+      reussite(await login2fa({ jeton_2fa: jeton2fa, code: c }));
+    } catch (err) {
+      setCode('');
+      echec(err, 'Code incorrect.');
+    }
+  };
+
+  const renvoyer = async () => {
+    setRenvoi('loading');
+    try {
+      const { message } = await renvoyerVerification(email);
+      setRenvoi('ok');
+      toast(message);
+    } catch (err) {
+      setRenvoi('idle');
+      toast(err.message);
+    }
+  };
 
   const submit = async (e, creds) => {
     e?.preventDefault();
@@ -39,18 +91,22 @@ export default function LoginForm() {
     if (!pw) next.password = 'Entrez votre mot de passe.';
     setErrs(next);
     setFormErr('');
+    setErrCode('');
+    setRenvoi('idle');
     if (next.email) return emailRef.current?.focus();
     if (next.password) return passRef.current?.focus();
     setStatus('loading');
     try {
       // TODO(API): POST /api/auth/connexion/ — voir app/AuthContext.jsx et features/auth/api.js
-      const user = await login({ email: em, password: pw });
-      setStatus('ok');
-      setTimeout(() => navigate(state?.from || homePath(user.role), { replace: true }), 800);
+      const res = await login({ email: em, password: pw });
+      if (res?.deuxFacteurs) {
+        setStatus('idle');
+        setJeton2fa(res.jeton_2fa);
+        return;
+      }
+      reussite(res);
     } catch (err) {
-      setStatus('idle');
-      setFormErr(err.message || 'E-mail ou mot de passe incorrect.');
-      setShake((s) => s + 1);
+      echec(err, 'E-mail ou mot de passe incorrect.');
     }
   };
 
@@ -60,6 +116,64 @@ export default function LoginForm() {
     setPass(creds.password);
     submit(null, creds);
   };
+
+  const erreur = (
+    <div className={`formerr${formErr ? ' on' : ''}`} role="alert">
+      <CircleAlert size={18} aria-hidden="true" /> {formErr}
+      {errCode === 'email_non_verifie' && (
+        <button type="button" className="lnk" onClick={renvoyer} disabled={renvoi !== 'idle'} style={{ marginLeft: 6 }}>
+          {renvoi === 'ok' ? 'Lien renvoyé' : renvoi === 'loading' ? 'Envoi…' : 'Renvoyer le lien'}
+        </button>
+      )}
+    </div>
+  );
+
+  if (jeton2fa) {
+    return (
+      <form className={`pane${shake ? ' shake' : ''}`} key={shake} onSubmit={submitCode} noValidate aria-labelledby="code-title">
+        <h1 id="code-title">Vérification en deux étapes</h1>
+        <p className="sub2">Ouvrez votre application d’authentification et saisissez le code à 6 chiffres affiché pour moubedra.</p>
+        <FloatingField
+          label="Code à 6 chiffres"
+          icon={ShieldCheck}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={7}
+          autoFocus
+          value={code}
+          error={errs.code}
+          onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))}
+        />
+        {erreur}
+        <Button
+          type="submit"
+          variant="navy"
+          size="wide"
+          loading={status === 'loading'}
+          loadingText="Vérification…"
+          icon={status === 'ok' ? Check : undefined}
+          iconRight={status === 'ok' ? undefined : ArrowRight}
+          style={status === 'ok' ? { background: 'var(--green)' } : undefined}
+          disabled={status === 'loading'}
+        >
+          {status === 'ok' ? 'Connecté·e' : 'Valider'}
+        </Button>
+        <p className="switch">
+          <button
+            type="button"
+            className="lnk"
+            onClick={() => {
+              setJeton2fa('');
+              setCode('');
+              setFormErr('');
+            }}
+          >
+            <ArrowLeft size={14} aria-hidden="true" /> Retour
+          </button>
+        </p>
+      </form>
+    );
+  }
 
   return (
     <form className={`pane${shake ? ' shake' : ''}`} key={shake} onSubmit={submit} noValidate aria-labelledby="login-title">
@@ -103,13 +217,11 @@ export default function LoginForm() {
           </i>
           Rester connecté·e
         </label>
-        <button type="button" className="lnk" onClick={() => toast('Un lien de réinitialisation vous sera envoyé par e-mail')}>
+        <Link className="lnk" to="/mot-de-passe-oublie" state={{ email }}>
           Mot de passe oublié ?
-        </button>
+        </Link>
       </div>
-      <div className={`formerr${formErr ? ' on' : ''}`} role="alert">
-        <CircleAlert size={18} aria-hidden="true" /> {formErr}
-      </div>
+      {erreur}
       <Button
         type="submit"
         variant="navy"

@@ -1,5 +1,12 @@
 """Aggregate imports for URL configuration; each view is defined by its component."""
-from .components.utilisateur.views import UtilisateurViewSet
+from .components.utilisateur.views import (
+    Connexion2faView,
+    UtilisateurViewSet,
+    mot_de_passe_oublie,
+    reinitialiser_mot_de_passe,
+    renvoyer_verification,
+    verifier_email,
+)
 from .components.campagne.views import CampagneViewSet
 from .components.evenement.views import EvenementViewSet
 from .components.publication.views import PublicationViewSet

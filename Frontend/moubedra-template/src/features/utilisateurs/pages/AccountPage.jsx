@@ -6,6 +6,7 @@ import { formatDate, initials } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { profilVersUI } from '../../auth';
 import { changerMotDePasse, getPreferences, modifierProfil } from '../api';
+import DeuxFacteurs from '../components/DeuxFacteurs';
 import '../utilisateurs.css';
 
 const FIELDS = [
@@ -151,6 +152,7 @@ export default function AccountPage() {
                 Modifier
               </Button>
             </div>
+            <DeuxFacteurs />
           </Panel>
           <Panel className="danger" style={{ marginTop: 16 }}>
             <h3 className="h" style={{ color: 'var(--no-fg)' }}>

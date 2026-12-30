@@ -1,18 +1,28 @@
 """API endpoints for Utilisateur (module « Gestion des utilisateurs »)."""
 from django.http import Http404
 from rest_framework import permissions, status, viewsets
-from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework_simplejwt.views import TokenViewBase
 
 from api.models import Utilisateur
 from api.permissions import IsAdminRole
 from api.serializers import (
     ChangementMotDePasseSerializer,
     ChangementStatutSerializer,
+    CodeTotpSerializer,
+    Connexion2faSerializer,
+    DesactivationTotpSerializer,
+    EmailSerializer,
     ProfilSerializer,
+    ReinitialisationMotDePasseSerializer,
     UtilisateurSerializer,
+    VerificationEmailSerializer,
 )
+
+from . import securite
 
 
 class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
@@ -20,6 +30,7 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
     Liste et détail : administrateurs uniquement (US-UTIL-16, US-UTIL-17).
     `moi/` : profil courant (US-UTIL-04, US-UTIL-05) ; `moi/mot-de-passe/` (US-UTIL-06).
     `{id}/statut/` : changement de statut par un admin (US-UTIL-18).
+    `moi/2fa/configurer|activer|desactiver/` : double authentification TOTP.
     Aucune suppression physique : la désactivation passe par le statut.
     """
 
@@ -70,3 +81,117 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
             {"message": messages[compte.statut], "utilisateur": UtilisateurSerializer(compte).data},
             status=status.HTTP_200_OK,
         )
+
+    # ------------------------------------------------------------------ double authentification
+    @action(detail=False, methods=["post"], url_path="moi/2fa/configurer", permission_classes=[permissions.IsAuthenticated])
+    def configurer_2fa(self, request):
+        """Génère un nouveau secret ; il ne sert qu'une fois confirmé par un premier code (`activer`)."""
+        user = request.user
+        if user.totp_actif:
+            raise ValidationError({"detail": "La double authentification est déjà activée."})
+        user.totp_secret = securite.nouveau_secret_totp()
+        user.totp_dernier_pas = None
+        user.save(update_fields=["totp_secret", "totp_dernier_pas"])
+        return Response({"secret": user.totp_secret, "otpauth_uri": securite.uri_totp(user)})
+
+    @action(detail=False, methods=["post"], url_path="moi/2fa/activer", permission_classes=[permissions.IsAuthenticated])
+    def activer_2fa(self, request):
+        user = request.user
+        if user.totp_actif:
+            raise ValidationError({"detail": "La double authentification est déjà activée."})
+        if not user.totp_secret:
+            raise ValidationError({"detail": "Commencez par scanner le QR code."})
+        serializer = CodeTotpSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not securite.verifier_code_totp(user, serializer.validated_data["code"]):
+            raise ValidationError({"code": "Code incorrect. Vérifiez l'heure de votre téléphone et réessayez."})
+        user.totp_actif = True
+        user.save(update_fields=["totp_actif"])
+        return Response({"message": "Double authentification activée.", "utilisateur": ProfilSerializer(user).data})
+
+    @action(detail=False, methods=["post"], url_path="moi/2fa/desactiver", permission_classes=[permissions.IsAuthenticated])
+    def desactiver_2fa(self, request):
+        """Exige le mot de passe ET un code valide : une session volée ne suffit pas à retirer la 2FA."""
+        user = request.user
+        if not user.totp_actif:
+            raise ValidationError({"detail": "La double authentification n'est pas activée."})
+        serializer = DesactivationTotpSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not user.check_password(serializer.validated_data["mot_de_passe"]):
+            raise ValidationError({"mot_de_passe": "Mot de passe incorrect."})
+        if not securite.verifier_code_totp(user, serializer.validated_data["code"]):
+            raise ValidationError({"code": "Code incorrect ou expiré."})
+        user.totp_actif, user.totp_secret, user.totp_dernier_pas = False, "", None
+        user.save(update_fields=["totp_actif", "totp_secret", "totp_dernier_pas"])
+        return Response({"message": "Double authentification désactivée.", "utilisateur": ProfilSerializer(user).data})
+
+
+# ---------------------------------------------------------------------- endpoints publics (api/auth/)
+class AuthEmailThrottle(AnonRateThrottle):
+    """Limite les demandes qui envoient un e-mail (voir DEFAULT_THROTTLE_RATES["auth_email"])."""
+
+    scope = "auth_email"
+
+
+MESSAGE_SI_COMPTE = "Si un compte correspond à cette adresse, un e-mail vient de lui être envoyé."
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([AuthEmailThrottle])
+def mot_de_passe_oublie(request):
+    """Envoie un lien de réinitialisation. La réponse est la même que l'e-mail existe ou non."""
+    serializer = EmailSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    user = Utilisateur.objects.filter(
+        email__iexact=serializer.validated_data["email"], statut=Utilisateur.Statut.ACTIF
+    ).first()
+    if user:
+        securite.envoyer_reinitialisation(user)
+    return Response({"message": MESSAGE_SI_COMPTE})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+def reinitialiser_mot_de_passe(request):
+    serializer = ReinitialisationMotDePasseSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response({"message": "Mot de passe réinitialisé. Vous pouvez maintenant vous connecter."})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+def verifier_email(request):
+    serializer = VerificationEmailSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    user = securite.verifier_jeton_email(serializer.validated_data["jeton"])
+    if user is None:
+        raise ValidationError({"detail": "Ce lien est invalide ou a expiré. Demandez un nouveau lien.", "code": "lien_invalide"})
+    if user.statut == Utilisateur.Statut.ACTIF:
+        return Response({"message": "Votre adresse e-mail est déjà vérifiée. Vous pouvez vous connecter."})
+    if user.statut != Utilisateur.Statut.EN_ATTENTE:
+        raise ValidationError({"detail": "Ce compte ne peut pas être activé.", "code": "compte_inactif"})
+    user.statut = Utilisateur.Statut.ACTIF
+    user.save(update_fields=["statut"])
+    return Response({"message": "Adresse e-mail vérifiée : votre compte est activé. Vous pouvez vous connecter."})
+
+
+@api_view(["POST"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([AuthEmailThrottle])
+def renvoyer_verification(request):
+    serializer = EmailSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    user = Utilisateur.objects.filter(
+        email__iexact=serializer.validated_data["email"], statut=Utilisateur.Statut.EN_ATTENTE
+    ).first()
+    if user:
+        securite.envoyer_verification_email(user)
+    return Response({"message": MESSAGE_SI_COMPTE})
+
+
+class Connexion2faView(TokenViewBase):
+    """Connexion, étape 2 : { jeton_2fa, code } -> { access, refresh }."""
+
+    serializer_class = Connexion2faSerializer

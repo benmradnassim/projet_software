@@ -25,7 +25,7 @@ Copy-Item .env.example .env        # macOS / Linux : cp .env.example .env
 | `VITE_DEMO` | `true` | `true` : données fictives, connexion démo par rôle et sélecteur de rôle dans la barre latérale. `false` : vraie connexion JWT sur le back |
 
 - Le fichier `.env` n'est pas versionné. Relancez `npm run dev` après l'avoir modifié.
-- Avec `VITE_DEMO=false`, le back doit autoriser l'origine du front (`FRONTEND_URL=http://localhost:5173` dans le `.env` du back). Ouvrez bien **http://localhost:5173** et non `127.0.0.1:5173` : c'est l'origine autorisée par CORS.
+- Avec `VITE_DEMO=false`, le back doit autoriser l'origine du front (`FRONTEND_URL=http://localhost:5174` dans le `.env` du back). Ouvrez bien **http://localhost:5174** et non `127.0.0.1:5174` : c'est l'origine autorisée par CORS.
 
 ## Modules branchés sur l'API
 
@@ -58,6 +58,13 @@ Comptes de test créés par `python manage.py seed_demo` : `nour.saada@example.t
 | Admin | `/admin` | utilisateurs, demandes organisateur, revue des campagnes, modération IA, signalements |
 
 Les actions sont simulées en mémoire. Un rechargement de la page remet les données fictives à zéro.
+
+### Tester le pointage QR
+
+- Côté participant, `/espace/participations` affiche le QR des participations acceptées et permet de télécharger un badge PDF avec le titre, la période, le lieu, le participant et le code QR.
+- Côté organisateur, `/organisateur/demandes` permet de lire un QR avec la caméra (si le navigateur le prend en charge) ou de saisir son code, puis affiche l'historique des présences.
+- En mode `VITE_DEMO=true`, le pointage est simulé en mémoire; sinon il est enregistré par l'API Django.
+- Avec `VITE_DEMO=false`, l'organisateur peut aussi filtrer les demandes par statut et période de dépôt. Chaque acceptation attribue 20 points et affiche l'e-mail de test dans le terminal du back (backend console, sans SMTP). Le tableau de bord citoyen affiche les points et les badges débloqués après une ou cinq présences QR validées.
 
 ## Organisation du code
 

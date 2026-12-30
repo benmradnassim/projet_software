@@ -83,6 +83,16 @@ class Signalement(models.Model):
     date_traitement = models.DateTimeField(null=True, blank=True)
     reponse_organisateur = models.TextField(blank=True, default="")
     date_reponse = models.DateTimeField(null=True, blank=True)
+    categorie = models.CharField(
+    max_length=30,
+    blank=True,
+    default=""
+    )
 
+    score_ia = models.FloatField(
+         null=True,
+         blank=True
+     )
+    a_verifier = models.BooleanField(default=False)
     def __str__(self):
         return f"Signalement #{self.pk} - {self.type}"

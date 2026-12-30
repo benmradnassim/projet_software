@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import status, viewsets, permissions
 from rest_framework.decorators import action
@@ -7,6 +7,8 @@ from rest_framework.response import Response
 
 from api.models import Signalement
 from api.serializers import SignalementSerializer
+from signalements_ia.services.integration import appliquer_analyse
+from signalements_ia.services.similarite import trouver_similaires
 
 
 class SignalementViewSet(viewsets.ModelViewSet):
@@ -27,15 +29,28 @@ class SignalementViewSet(viewsets.ModelViewSet):
                     Q(declarant=user)
                     | Q(campagne__organisateur=user)
                     | Q(evenement__organisateur=user)
+                    | Q(publication__auteur=user)
                 )
                 .distinct()
                 .order_by("-date_signalement")
             )
 
         return Signalement.objects.filter(declarant=user).order_by("-date_signalement")
-
     def perform_create(self, serializer):
-        serializer.save(declarant=self.request.user)
+        signalement = serializer.save(declarant=self.request.user)
+        appliquer_analyse(signalement)
+
+    # Annulation : seulement par le déclarant, et tant que c'est « en attente »
+    def destroy(self, request, *args, **kwargs):
+        signalement = self.get_object()
+        if signalement.declarant_id != request.user.id:
+            raise PermissionDenied("Vous ne pouvez annuler que vos signalements.")
+        if signalement.statut != Signalement.Statut.EN_ATTENTE:
+            return Response(
+                {"detail": "Ce signalement est déjà pris en charge."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     # PUT et PATCH sur /signalements/<id>/ sont interdits
     # (la décision passe uniquement par l'action "traiter")
@@ -45,16 +60,16 @@ class SignalementViewSet(viewsets.ModelViewSet):
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
-    def perform_destroy(self, instance):
-        user = self.request.user
+    @action(detail=True, methods=["get"])
+    def similaires(self, request, pk=None):
+        if not getattr(request.user, "est_admin", False):
+            return Response({"detail": "Réservé à l'administrateur."}, status=403)
 
-        if instance.statut != Signalement.Statut.EN_ATTENTE:
-            raise PermissionDenied("Vous ne pouvez annuler qu'un signalement en attente.")
-
-        if instance.declarant != user and not getattr(user, "est_admin", False):
-            raise PermissionDenied("Vous ne pouvez pas annuler ce signalement.")
-
-        instance.delete()
+        signalement = self.get_object()
+        candidats = Signalement.objects.exclude(
+            pk=signalement.pk
+        ).order_by("-date_signalement")[:500]
+        return Response(trouver_similaires(signalement, candidats))
 
     # ---------- Listes par rôle ----------
 
@@ -69,6 +84,7 @@ class SignalementViewSet(viewsets.ModelViewSet):
             Signalement.objects.filter(
                 Q(campagne__organisateur=request.user)
                 | Q(evenement__organisateur=request.user)
+                | Q(publication__auteur=request.user)
             )
             .distinct()
             .order_by("-date_signalement")
@@ -76,6 +92,25 @@ class SignalementViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(qs, many=True).data)
 
     # ---------- Admin ----------
+    @action(detail=False, methods=["get"])
+    def statistiques(self, request):
+        if not getattr(request.user, "est_admin", False):
+            return Response({"detail": "Réservé à l'administrateur."}, status=403)
+
+        qs = Signalement.objects.all()
+        ouverts = qs.filter(statut__in=["en_attente", "en_cours"])
+
+        return Response({
+            "total": qs.count(),
+            "en_attente": ouverts.count(),
+            "traites": qs.filter(statut__in=["resolu", "rejete"]).count(),
+            "a_verifier": ouverts.filter(a_verifier=True).count(),
+            "par_categorie": list(
+                qs.order_by().values("categorie")
+                .annotate(nombre=Count("id"))
+                .order_by("-nombre")
+            ),
+        })
 
     @action(detail=True, methods=["patch", "post"])
     def traiter(self, request, pk=None):
@@ -120,6 +155,7 @@ class SignalementViewSet(viewsets.ModelViewSet):
         est_proprietaire = (
             (signalement.campagne_id and signalement.campagne.organisateur_id == user.id)
             or (signalement.evenement_id and signalement.evenement.organisateur_id == user.id)
+            or (signalement.publication_id and signalement.publication.auteur_id == user.id)
         )
         if not est_proprietaire:
             raise PermissionDenied("Ce signalement ne concerne pas vos contenus.")

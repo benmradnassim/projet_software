@@ -1,0 +1,336 @@
+texte,categorie
+"Le lampadaire devant chez moi ne fonctionne plus",autre
+"Il y a une fuite d'eau au coin de la rue",autre
+"Les ordures n'ont pas été ramassées depuis une semaine",autre
+"La route est pleine de nids de poule",autre
+"Le bus est arrivé avec une heure de retard",autre
+"Je suis incapable de me connecter à mon compte",autre
+"Le pneu de la navette a crevé sur l'autoroute",autre
+"Une épaisse fumée se dégage de la benne",autre
+"La climatisation de la salle est en panne",autre
+"Le formulaire d'inscription ne s'envoie pas",autre
+"L'organisateur n'a jamais répondu à mon message",autre
+"Je n'ai pas reçu la confirmation par e-mail",autre
+"Les toilettes étaient fermées pendant tout l'événement",autre
+"Le son était beaucoup trop fort",autre
+"La publication contient une date erronée",autre
+"L'adresse indiquée sur l'annonce est fausse",autre
+"Ce commentaire est une publicité sans rapport avec le sujet",autre
+"Cette annonce est publiée en double",autre
+"Il n'y avait pas assez de chaises pour tout le monde",autre
+"Le parking était complet dès huit heures",autre
+"On nous a fait attendre sous la pluie",autre
+"Le prix affiché ne correspond pas à celui payé",autre
+"Je voudrais être remboursé pour l'atelier annulé",autre
+"Un chien errant rôde près de l'école",autre
+"Un arbre menace de tomber sur la chaussée",autre
+"Le mur risque de frapper les passants en s'effondrant",autre
+"Il faut éliminer les moustiques autour du marché",autre
+"Ces déchets ne devraient pas se trouver ici",autre
+"Il faut chasser les rats de la cave",autre
+"Les câbles électriques sont à découvert",autre
+"La fontaine du parc ne coule plus",autre
+"Le feu de signalisation reste bloqué au rouge",autre
+"Des voitures se garent sur le passage piéton",autre
+"Le bruit des travaux commence trop tôt le matin",autre
+"La nourriture servie était froide",autre
+"Le micro ne marchait pas pendant la conférence",autre
+"Je ne suis pas d'accord avec cet avis",autre
+"Ce projet me semble mal organisé",autre
+"Le service d'accueil a été très décevant",autre
+"La réponse de l'organisateur ne résout pas mon problème",autre
+"Pouvez-vous corriger l'horaire de la réunion ?",autre
+"Merci pour cette belle initiative",autre
+"Bravo à toute l'équipe pour la collecte",autre
+"Est-ce que l'entrée est gratuite pour les enfants ?",autre
+"Je me suis trompé en remplissant le formulaire",autre
+"L'application se ferme quand j'ouvre la carte",autre
+"La photo publiée ne montre pas le bon lieu",autre
+"Il manque une rampe pour les fauteuils roulants",autre
+"Les étrangers inscrits n'ont pas reçu la version traduite",autre
+"Mon voisin m'a aidé à nettoyer le trottoir",autre
+"Cet égout déborde à chaque averse",autre
+"La benne est renversée devant la pharmacie",autre
+"Quelqu'un a cassé la vitre de l'arrêt de bus",autre
+"On m'a volé ma place dans la file d'attente",autre
+"La traînée d'huile sur la chaussée est dangereuse",autre
+"Je suis crevé après cette longue attente",autre
+"La porte de la salle ferme mal",autre
+"Attention, le sol est glissant près de l'entrée",autre
+"Vous allez adorer le prochain atelier",autre
+"Je vais vous retrouver à l'entrée à dix heures",autre
+"Tu es nouveau ici, voici comment faire un signalement",autre
+"Personne n'a pensé à prévoir de l'eau",autre
+"Ce retard est vraiment inacceptable",autre
+"Je suis très en colère contre cette mauvaise gestion",autre
+"Cette décision est injuste pour les habitants",autre
+"Le gardien a refusé de nous ouvrir sans explication",autre
+"Il y a une odeur insupportable près du canal",autre
+"Le jardin public est à l'abandon",autre
+"La connexion wifi était inexistante",autre
+"Le certificat de participation comporte une faute dans mon nom",autre
+"Tu es complètement idiot",insultes
+"Quel imbécile tu fais",insultes
+"Tu ne sers vraiment à rien",insultes
+"Vous êtes tous des incompétents",insultes
+"Ce type est un parfait crétin",insultes
+"Tu es d'une stupidité incroyable",insultes
+"Pauvre nul, retourne à l'école",insultes
+"Tu as le cerveau d'une huître",insultes
+"Quelle bande d'abrutis dans cette organisation",insultes
+"Tu es vraiment bête à pleurer",insultes
+"Minable, voilà ce que tu es",insultes
+"L'auteur de ce message est un débile",insultes
+"Tu n'es qu'un bon à rien",insultes
+"Arrête de parler, ignorant",insultes
+"Tu es ridicule et pathétique",insultes
+"Cet organisateur est un escroc et un menteur",insultes
+"T'es trop nul mec",insultes
+"Quelle idiote, elle n'a rien compris",insultes
+"Vous êtes des amateurs lamentables",insultes
+"Tu es aussi intelligent qu'une chaise",insultes
+"Gros nigaud, apprends à lire",insultes
+"Espèce de clown, personne ne te prend au sérieux",insultes
+"Tu es un raté",insultes
+"Ta bêtise me dépasse",insultes
+"Il est complètement stupide ce responsable",insultes
+"Tu es une honte pour ton équipe",insultes
+"Lâche et hypocrite, c'est tout toi",insultes
+"Quel tocard",insultes
+"Tu écris comme un analphabète",insultes
+"Elle est vraiment cruche",insultes
+"Vous êtes des menteurs sans aucune dignité",insultes
+"Tu es moche et idiot",insultes
+"Sale menteur",insultes
+"Tu n'as rien dans la tête",insultes
+"Ce commentateur est un parasite inutile",insultes
+"Quel boulet ce gars",insultes
+"Tu es insupportable et méchante",insultes
+"Imbécile heureux, tais-toi",insultes
+"Vraiment un incapable ce président d'association",insultes
+"T'es con ou tu le fais exprès ?",insultes_vulgaires
+"Espèce de connard",insultes_vulgaires
+"Quelle connasse celle-là",insultes_vulgaires
+"Gros enfoiré, rends-moi mon argent",insultes_vulgaires
+"Tu n'es qu'un salaud",insultes_vulgaires
+"Ce mec est un vrai fumier",insultes_vulgaires
+"Petite merde prétentieuse",insultes_vulgaires
+"T'es une grosse ordure",insultes_vulgaires
+"Sale bâtard, tu m'as bloqué",insultes_vulgaires
+"Quel trou du cul cet organisateur",insultes_vulgaires
+"Ferme ta gueule, connard",insultes_vulgaires
+"Vous êtes des enculés",insultes_vulgaires
+"Pauvre tête de con",insultes_vulgaires
+"Fils de pute, va",insultes_vulgaires
+"Salope, tu vas arrêter de publier",insultes_vulgaires
+"T'es qu'un sac à merde",insultes_vulgaires
+"Ce branleur n'a rien préparé",insultes_vulgaires
+"Espèce de couillon",insultes_vulgaires
+"Ta gueule, pauvre naze de merde",insultes_vulgaires
+"Quelle pétasse arrogante",insultes_vulgaires
+"Gros dégueulasse, garde tes saletés",insultes_vulgaires
+"Il est con comme un balai",insultes_vulgaires
+"Raclure, personne ne t'a sonné",insultes_vulgaires
+"Tête de bite",insultes_vulgaires
+"Conne que tu es",insultes_vulgaires
+"Bande de salopards",insultes_vulgaires
+"Tu fais vraiment chier, abruti de merde",insultes_vulgaires
+"Ce crevard garde tout pour lui",insultes_vulgaires
+"Sale pouffiasse",insultes_vulgaires
+"Espèce d'enflure",insultes_vulgaires
+"Mais quel connard ce chauffeur",insultes_vulgaires
+"T'es une sous-merde",insultes_vulgaires
+"Bouffon de merde",insultes_vulgaires
+"Grosse conne, efface ton message",insultes_vulgaires
+"Cet enfoiré nous a encore menti",insultes_vulgaires
+"Trouduc, apprends à te garer",insultes_vulgaires
+"Va te faire foutre, imbécile",insultes_vulgaires
+"Charogne, tu me dégoûtes",insultes_vulgaires
+"Merde, encore une coupure de courant",expressions_vulgaires
+"Putain, ce bus n'arrive jamais",expressions_vulgaires
+"C'est vraiment le bordel dans cette salle",expressions_vulgaires
+"J'en ai plein le cul de ces retards",expressions_vulgaires
+"Fait chier cette application qui plante",expressions_vulgaires
+"Quelle organisation de merde",expressions_vulgaires
+"On se les gèle dans ce putain de hall",expressions_vulgaires
+"Je n'en ai rien à foutre de ce règlement",expressions_vulgaires
+"C'est quoi ce foutoir ?",expressions_vulgaires
+"Bordel, le site est encore en panne",expressions_vulgaires
+"J'ai marché dans la merde sur le trottoir, fait chier",expressions_vulgaires
+"Ça me casse les couilles d'attendre",expressions_vulgaires
+"Oh la vache, quel merdier",expressions_vulgaires
+"Ce formulaire est chiant à mourir",expressions_vulgaires
+"Purée, on s'est fait rincer, saloperie de météo",expressions_vulgaires
+"Rien ne marche, c'est à chier",expressions_vulgaires
+"Putain de nid de poule, ma roue est foutue",expressions_vulgaires
+"Merde alors, j'ai raté l'inscription",expressions_vulgaires
+"Cette benne pue, c'est dégueulasse, bordel",expressions_vulgaires
+"On s'est emmerdés toute la soirée",expressions_vulgaires
+"Je m'en bats les couilles de l'horaire",expressions_vulgaires
+"Quel temps pourri, bordel de merde",expressions_vulgaires
+"C'est la merde pour se garer ici",expressions_vulgaires
+"Ça fait chier de payer pour ça",expressions_vulgaires
+"Foutue connexion, elle coupe tout le temps",expressions_vulgaires
+"Ils se foutent vraiment de la gueule du monde",expressions_vulgaires
+"Putain mais quelle chaleur dans cette salle",expressions_vulgaires
+"J'en ai ras le cul de ces travaux",expressions_vulgaires
+"C'est un bazar de merde ce parking",expressions_vulgaires
+"Zut et merde, mon dossier a disparu",expressions_vulgaires
+"Le micro est encore foutu, quelle merde",expressions_vulgaires
+"On n'y voit que dalle, c'est chiant",expressions_vulgaires
+"Bon sang de merde, encore annulé",expressions_vulgaires
+"Vraiment naze ce son, putain",expressions_vulgaires
+"C'est le boxon depuis ce matin",expressions_vulgaires
+"Je vais te casser les dents",menaces
+"Attends de sortir, je vais te massacrer",menaces
+"Si je te croise, tu finiras à l'hôpital",menaces
+"Je vais te tuer",menaces
+"On sait où tu travailles, fais très attention à toi",menaces
+"Tu ne rentreras pas chez toi entier",menaces
+"Je vais brûler ta voiture",menaces
+"Tu vas payer très cher ce que tu as écrit",menaces
+"Je t'attends ce soir devant ta porte avec un bâton",menaces
+"Supprime ça ou il t'arrivera des ennuis",menaces
+"Je vais te défoncer",menaces
+"Un de ces jours, tu vas prendre des coups",menaces
+"On va venir chez toi et ce ne sera pas pour discuter",menaces
+"Tu as intérêt à surveiller tes enfants",menaces
+"Je vais t'étrangler de mes propres mains",menaces
+"Continue et je te règle ton compte",menaces
+"Je connais ton adresse, dors bien tant que tu peux",menaces
+"Ta vitrine va voler en éclats cette nuit",menaces
+"Je vais te faire la peau",menaces
+"Reviens dans ce quartier et tu es mort",menaces
+"Tu vas voir ce qui arrive aux balances",menaces
+"Je te jure que je vais te cogner",menaces
+"On va te coincer à la sortie",menaces
+"Si tu signales encore, je m'occupe de toi personnellement",menaces
+"Ferme-la ou je te la ferme à coups de poing",menaces
+"Je vais saccager ton local",menaces
+"Profite bien, tes jours sont comptés",menaces
+"La prochaine fois, je ne te raterai pas",menaces
+"Je vais te briser les jambes",menaces
+"Attention à ta famille, on les a repérés",menaces
+"Tu recevras une gifle dès que je te vois",menaces
+"Je vais envoyer des gens te corriger",menaces
+"Retire ta plainte, sinon tu le regretteras amèrement",menaces
+"Je vais crever les pneus de ton véhicule",menaces
+"Ce soir je viens te chercher, prépare-toi à souffrir",menaces
+"Tu vas saigner pour ça",menaces
+"Encore un mot et je t'écrase",menaces
+"J'ai ta photo, tu ne pourras pas te cacher",menaces
+"On mettra le feu à votre bureau",menaces
+"Personne ici ne t'aime, pars une bonne fois",harcelement
+"Je commenterai chacune de tes publications jusqu'à ce que tu partes",harcelement
+"Encore toi ? Tout le monde en a marre de ta présence",harcelement
+"Tu peux bloquer ce compte, j'en créerai un autre pour te suivre",harcelement
+"Chaque jour je te rappellerai à quel point tu es inutile",harcelement
+"On va tous se moquer de toi à chaque réunion",harcelement
+"Tu as beau pleurer, on ne te lâchera pas",harcelement
+"Regardez tous, voilà la risée du quartier",harcelement
+"Partagez sa photo pour qu'on rigole tous de lui",harcelement
+"Je t'écrirai toutes les nuits jusqu'à ce que tu craques",harcelement
+"Tu n'as aucun ami et tu sais pourquoi",harcelement
+"Disparais, on est nombreux à ne plus te supporter",harcelement
+"Ça fait dix fois que je te le dis, tu nous dégoûtes",harcelement
+"On a créé un groupe exprès pour se moquer d'elle",harcelement
+"Tu croyais être tranquille ? Je suis toujours là",harcelement
+"Inutile de changer de profil, je te retrouverai à chaque fois",harcelement
+"Toute la classe rit de toi depuis des mois",harcelement
+"Personne ne viendra à ton événement, on a passé le mot",harcelement
+"Tu devrais avoir honte de te montrer encore",harcelement
+"Je vais continuer jusqu'à ce que tu supprimes ton compte",harcelement
+"Allez tous lui envoyer des messages pour lui pourrir la journée",harcelement
+"Regardez-le encore essayer de se rendre intéressant, comme toujours",harcelement
+"Tu nous fais pitié à chaque fois que tu postes",harcelement
+"On te l'a déjà répété, personne ne veut de tes avis",harcelement
+"Je sais à quelle heure tu te connectes, je t'attendrai pour recommencer",harcelement
+"Chaque publication de ta part recevra la même humiliation",harcelement
+"Tu es seul et tu le resteras, on y veillera",harcelement
+"Encore la pleurnicheuse, mettez tous un commentaire moqueur",harcelement
+"Depuis la rentrée on te le dit, dégage de ce groupe",harcelement
+"Je ne m'arrêterai jamais, habitue-toi",harcelement
+"Envoyez-lui tous la même moquerie ce soir",harcelement
+"Tu as quitté l'autre groupe à cause de nous, ici aussi tu partiras",harcelement
+"Tout le monde sait que tu es la tête de turc",harcelement
+"Je vais rappeler ton erreur sous chacun de tes messages",harcelement
+"On ne veut plus voir ta tête, combien de fois faut-il le dire",harcelement
+"Tu peux signaler autant que tu veux, je reviendrai demain",harcelement
+"Cette personne ne mérite que nos moqueries, continuez",harcelement
+"Je t'ai appelé vingt fois et je recommencerai toute la nuit",harcelement
+"Les étrangers ne devraient pas avoir le droit de s'inscrire ici",discrimination
+"On ne loue pas de salle aux gens de ton origine",discrimination
+"Une femme ne peut pas diriger une association sérieuse",discrimination
+"Les handicapés n'ont qu'à rester chez eux",discrimination
+"Pas de gens du sud dans notre équipe",discrimination
+"Avec ton accent, personne ne devrait te laisser parler",discrimination
+"Les personnes âgées sont trop lentes pour participer",discrimination
+"Cet atelier est interdit aux gens de sa religion",discrimination
+"Les gens de la campagne sont moins intelligents que nous",discrimination
+"Retourne dans ton pays, ici ce n'est pas pour toi",discrimination
+"On préfère ne pas embaucher de femmes voilées",discrimination
+"Les noirs passeront après les autres",discrimination
+"Un aveugle n'a rien à faire dans cette formation",discrimination
+"Les filles ne comprennent rien à l'informatique",discrimination
+"Seuls les gens d'ici méritent une place, pas les nouveaux arrivants",discrimination
+"Avec un nom pareil, ta candidature est refusée",discrimination
+"Les personnes de cette religion ne sont pas fiables",discrimination
+"Les pauvres ne devraient pas fréquenter ce centre",discrimination
+"Les réfugiés prennent la place des vrais habitants",discrimination
+"Elle est en fauteuil, elle va ralentir tout le monde, excluons-la",discrimination
+"On n'accepte pas les gens de ce quartier à l'événement",discrimination
+"Les hommes ne savent pas s'occuper des enfants, refusez-le",discrimination
+"Les gens de ta couleur ne sont pas les bienvenus",discrimination
+"Un jeune de cité, c'est forcément un problème",discrimination
+"Les immigrés devraient être servis en dernier",discrimination
+"Elle est enceinte, retirez-la du projet",discrimination
+"Les gens de ta région sont tous paresseux",discrimination
+"Ici les places assises sont pour les nôtres, pas pour eux",discrimination
+"Les musulmans et les juifs devront attendre dehors",discrimination
+"Il bégaie, il ne devrait pas représenter le groupe",discrimination
+"Les étudiants étrangers sont tous des tricheurs",discrimination
+"Pas question de confier la trésorerie à une femme",discrimination
+"Les vieux n'ont plus leur mot à dire ici",discrimination
+"On réserve les inscriptions aux gens de souche",discrimination
+"Sa différence dérange, il n'a pas sa place parmi nous",discrimination
+"Les sourds compliquent tout, ne les invitez pas",discrimination
+"Ces gens-là ne sauront jamais respecter nos règles à cause de leur origine",discrimination
+"Les gens de sa nationalité sont des voleurs",discrimination
+"Il faut expulser tous les étrangers de la ville par la force",discours_haineux
+"Ces gens sont de la vermine qu'il faut exterminer",discours_haineux
+"Brûlons les maisons de ces immigrés",discours_haineux
+"Cette communauté est un cancer pour le pays",discours_haineux
+"Aucun d'eux ne mérite de vivre",discours_haineux
+"Ils se reproduisent comme des cafards, débarrassons-nous-en",discours_haineux
+"Unissons-nous pour chasser cette race de chez nous",discours_haineux
+"Les gens de cette religion sont des rats",discours_haineux
+"Il faudrait tous les enfermer et jeter la clé",discours_haineux
+"Mort à tous les étrangers",discours_haineux
+"Ce sont des sous-hommes, traitons-les comme tels",discours_haineux
+"Nettoyons le quartier de cette peuplade",discours_haineux
+"Un bon réfugié est un réfugié disparu",discours_haineux
+"Ces parasites envahissent tout, il faut les éradiquer",discours_haineux
+"Personne ne devrait pleurer s'ils disparaissent tous",discours_haineux
+"Jetons-les tous à la mer",discours_haineux
+"Cette population n'est bonne qu'à être écrasée",discours_haineux
+"Il faut interdire à ce peuple d'exister",discours_haineux
+"Les gens du sud sont des bêtes, qu'on les parque",discours_haineux
+"Organisons une chasse contre ces gens ce week-end",discours_haineux
+"Leur sang pollue notre nation",discours_haineux
+"Il est temps de se débarrasser des handicapés",discours_haineux
+"Ces femmes sont des créatures inférieures à remettre en cage",discours_haineux
+"Ne leur laissez aucun endroit où vivre",discours_haineux
+"Ils sont une peste, chaque habitant doit les combattre",discours_haineux
+"Qu'on rase leur quartier avec eux dedans",discours_haineux
+"Cette ethnie est une maladie",discours_haineux
+"Tous ceux de cette origine sont des singes",discours_haineux
+"Rejoignez-nous pour les faire fuir par la violence",discours_haineux
+"La ville sera propre quand il n'en restera plus un seul",discours_haineux
+"Ces envahisseurs méritent les pires souffrances",discours_haineux
+"On devrait les traquer un par un",discours_haineux
+"Leur communauté entière doit payer par le feu",discours_haineux
+"Ce ne sont pas des humains, ce sont des nuisibles",discours_haineux
+"Pas de pitié pour cette race",discours_haineux
+"Il faut les empêcher d'avoir des enfants",discours_haineux
+"Chassons-les à coups de pierres",discours_haineux
+"Le monde irait mieux sans aucun d'entre eux",discours_haineux

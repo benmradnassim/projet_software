@@ -17,6 +17,8 @@ class SignalementSerializer(serializers.ModelSerializer):
             "date_traitement",
             "reponse_organisateur",
             "date_reponse",
+            "categorie",
+            "score_ia",
         ]
 
     def get_declarant_nom(self, obj):
@@ -47,5 +49,10 @@ class SignalementSerializer(serializers.ModelSerializer):
         if not est_admin and not est_declarant:
             data.pop("declarant", None)
             data.pop("declarant_nom", None)
+
+        # Analyse IA : réservée à l'admin
+        if not est_admin:
+            for champ in ("categorie", "score_ia", "a_verifier"):
+                data.pop(champ, None)
 
         return data

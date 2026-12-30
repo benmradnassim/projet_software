@@ -5,9 +5,9 @@ import { Badge, Button, PageHeader, Panel, SkeletonList, useToast } from '../../
 import { useApi } from '../../../lib/useApi';
 import { listSignalementsOrganisateur, repondreSignalement } from '../api';
 import ReportItem from '../components/ReportItem';
-
+import DetailSignalement from '../components/DetailSignalement';
 import '../signalements.css';
-
+import { listSignalementsOrganisateur, repondreSignalement, remplacerPhoto } from '../api';
 const ITEMS_PER_PAGE = 10;
 
 const TYPES = {
@@ -57,6 +57,17 @@ export default function OrgReportsPage() {
       setSending(false);
     }
   };
+  const changerPhoto = async (s) => {
+  const url = window.prompt('Adresse (URL) de la nouvelle photo :')?.trim();
+  if (!url) return;
+
+  try {
+    await remplacerPhoto(s.publication, url);
+    toast('Photo remplacée');
+  } catch (err) {
+    toast(err?.message || 'Impossible de remplacer la photo');
+  }
+};
 
   // Recherche, filtrage et tri
   const filteredData = useMemo(() => {
@@ -194,14 +205,11 @@ export default function OrgReportsPage() {
                   >
                     {s.a_traiter && (
                       <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                        <Button
-                          variant="navy"
-                          size="sm"
-                          icon={Image}
-                          onClick={() => toast('Remplacement de photo : bientôt disponible')}
-                        >
-                          Remplacer la photo
-                        </Button>
+                      {s.publication && (
+                      <Button variant="navy" size="sm" icon={Image} onClick={() => changerPhoto(s)}>
+                      Remplacer la photo
+                      </Button>
+                    )}
 
                         <Button
                           variant="ghost"

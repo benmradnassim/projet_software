@@ -1,6 +1,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Search, RotateCcw, Download } from 'lucide-react';
+import BadgeIA from '../components/BadgeIA';
+import Similaires from '../components/Similaires';
+import DetailSignalement from '../components/DetailSignalement';
+import Statistiques from '../components/Statistiques';
+
 import {
   Badge,
   Button,
@@ -35,7 +40,16 @@ const STATUTS = {
   resolu: 'Traité',
   rejete: 'Classé sans suite'
 };
-
+const CATEGORIES = {
+  autre: 'Autre',
+  insultes: 'Insultes',
+  expressions_vulgaires: 'Expressions vulgaires',
+  harcelement: 'Harcèlement',
+  menaces: 'Menaces',
+  discrimination: 'Discrimination',
+  discours_haineux: 'Discours haineux',
+  non_analyse: 'Non analysé'
+};
 /** File des signalements (priorité, nombre de personnes) + rappel de la règle 4.2. */
 export default function AdminReportsPage() {
   const toast = useToast();
@@ -46,6 +60,7 @@ export default function AdminReportsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [type, setType] = useState('all');
+  const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('newest');
 
   // Pagination
@@ -79,23 +94,25 @@ export default function AdminReportsPage() {
     if (type !== 'all') {
       result = result.filter((s) => s.type === type);
     }
+    if (category !== 'all') {
+  result = result.filter((s) => (s.categorie || 'non_analyse') === category);
+}
 
-    result.sort((a, b) => {
-      const dateA = new Date(a.date_signalement || 0).getTime();
-      const dateB = new Date(b.date_signalement || 0).getTime();
-
-      return sort === 'newest'
-        ? dateB - dateA
-        : dateA - dateB;
-    });
+result.sort((a, b) => {
+  const prio = (b.priorite === 'haute') - (a.priorite === 'haute');
+  if (prio) return prio;
+  const dateA = new Date(a.date_signalement || 0).getTime();
+  const dateB = new Date(b.date_signalement || 0).getTime();
+  return sort === 'newest' ? dateB - dateA : dateA - dateB;
+});
 
     return result;
-  }, [data, search, status, type, sort]);
+}, [data, search, status, type, category, sort]);
 
   // Revenir à la première page lorsque les filtres changent
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, status, type, sort]);
+}, [search, status, type, category, sort]);
 
   // Calcul des pages
   const totalPages = Math.ceil(filteredData.length / ITEMS_PER_PAGE);
@@ -111,6 +128,7 @@ export default function AdminReportsPage() {
     setStatus('all');
     setType('all');
     setSort('newest');
+    setCategory('all');
   };
 
   // Exporter tous les résultats filtrés au format CSV
@@ -191,6 +209,7 @@ export default function AdminReportsPage() {
   };
 
   const act = async (s, decision) => {
+    if (decision === 'retirer' && !window.confirm('Retirer ce contenu ?')) return;
     try {
       await traiterSignalement(s.id, decision);
       const label = decision === 'retirer'
@@ -211,6 +230,7 @@ export default function AdminReportsPage() {
         title="Signalements"
         subtitle="Triés par priorité et par nombre de personnes qui signalent."
       />
+      <Statistiques refresh={Object.keys(done).length} />
 
       <Panel>
         {/* FILTRES */}
@@ -249,6 +269,18 @@ export default function AdminReportsPage() {
               </option>
             ))}
           </select>
+          <select
+  value={category}
+  onChange={(e) => setCategory(e.target.value)}
+  aria-label="Filtrer par catégorie IA"
+>
+  <option value="all">Toutes les catégories</option>
+  {Object.entries(CATEGORIES).map(([key, label]) => (
+    <option key={key} value={key}>
+      {label}
+    </option>
+  ))}
+</select>
 
           <select
             value={sort}
@@ -339,41 +371,42 @@ export default function AdminReportsPage() {
                 header: 'Auteur',
                 render: (s) => s.auteur_nom
               },
+              { key: 'detail', header: 'Détails',
+              render: (s) => <DetailSignalement key={s.id} s={s} admin /> },
+              {
+              key: 'similaires',
+              header: 'Similaires',
+              render: (s) => <Similaires key={s.id} id={s.id} />,
+              },
               {
                 key: 'action',
                 header: 'Action',
                 align: 'right',
-                render: (s) =>
-                  done[s.id] ? (
-                    <span style={{
-                      display: 'inline-block',
-                      animation: 'scale-in .3s var(--out)'
-                    }}>
-                      <Badge tone={done[s.id].startsWith('Retiré') ? 'ok' : 'grey'}>
-                        {done[s.id]}
-                      </Badge>
-                    </span>
-                  ) : (
-                    <div className="row" style={{
-                      gap: 6,
-                      justifyContent: 'flex-end'
-                    }}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => act(s, 'classer')}
-                      >
-                        Classer
-                      </Button>
-                      <Button
-                        variant="navy"
-                        size="sm"
-                        onClick={() => act(s, 'retirer')}
-                      >
-                        Retirer
-                      </Button>
-                    </div>
-                  ),
+render: (s) => {
+  const traite = done[s.id] || ['resolu', 'rejete'].includes(s.statut);
+  if (traite) {
+    const retire = done[s.id]?.startsWith('Retiré') || s.statut === 'resolu';
+    return (
+      <Badge tone={retire ? 'ok' : 'grey'}>
+        {done[s.id] || STATUTS[s.statut]}
+      </Badge>
+    );
+  }
+  return (
+    <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+      <Button variant="ghost" size="sm" onClick={() => act(s, 'classer')}>Classer</Button>
+      <Button variant="navy" size="sm" onClick={() => act(s, 'retirer')}>Retirer</Button>
+    </div>
+  );
+},
+},
+              {
+                key: 'ia',
+               header: 'Analyse IA',
+               render: (s) =>
+               s.categorie
+               ? <BadgeIA categorie={s.categorie} aVerifier={s.a_verifier} />
+              : <span className="muted">Non analysé</span>,
               },
             ]}
           />

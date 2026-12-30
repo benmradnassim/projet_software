@@ -1,14 +1,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Search, RotateCcw } from 'lucide-react';
-
-import { Badge, EmptyState, PageHeader, Panel, SkeletonList } from '../../../design/components';
 import { useApi } from '../../../lib/useApi';
-import { listMesSignalements } from '../api';
 import ReportItem from '../components/ReportItem';
-
+import { listMesSignalements, annulerSignalement } from '../api';
+import { Badge, Button, EmptyState, PageHeader, Panel, SkeletonList, useToast } from '../../../design/components';
 import '../signalements.css';
-
+import DetailSignalement from '../components/DetailSignalement';
 const ITEMS_PER_PAGE = 10;
 
 const STATUTS = {
@@ -29,6 +27,19 @@ const TYPES = {
 
 export default function MyReportsPage() {
   const { data, loading } = useApi(listMesSignalements, [], []);
+  const toast = useToast();
+  const [annules, setAnnules] = useState({});
+
+  const annuler = async (s) => {
+  if (!window.confirm('Annuler ce signalement ?')) return;
+  try {
+    await annulerSignalement(s.id);
+    setAnnules((a) => ({ ...a, [s.id]: true }));
+    toast('Signalement annulé');
+  } catch (err) {
+    toast(err?.message || "Impossible d'annuler");
+  }
+};
 
   // Filtres
   const [search, setSearch] = useState('');
@@ -41,7 +52,7 @@ export default function MyReportsPage() {
 
   // Recherche, filtrage et tri
   const filteredData = useMemo(() => {
-    let result = [...(data || [])];
+    let result = (data || []).filter((s) => !annules[s.id]);
 
     if (search.trim()) {
       const term = search.toLowerCase().trim();
@@ -87,6 +98,9 @@ export default function MyReportsPage() {
 
   // Calcul de la pagination
   const totalPages = Math.ceil(filteredData.length / ITEMS_PER_PAGE);
+  useEffect(() => {
+  if (totalPages && currentPage > totalPages) setCurrentPage(totalPages);
+}, [currentPage, totalPages]);
 
   const paginatedData = useMemo(() => {
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -180,8 +194,8 @@ export default function MyReportsPage() {
             <ul className="list">
               {paginatedData.map((s) => {
                 const [tone, label] = STATUTS[s.statut] || ['grey', 'Inconnu'];
-
                 return (
+                  
                   <ReportItem
                     key={s.id}
                     s={s}
@@ -195,7 +209,16 @@ export default function MyReportsPage() {
                         </small>
                       </div>
                     }
-                  />
+                  >
+                 <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                 {s.statut === 'en_attente' && (
+                <Button variant="ghost" size="sm" onClick={() => annuler(s)}>
+                Annuler mon signalement
+                </Button>
+                  )}
+                 <DetailSignalement s={s} />
+                </div>
+               </ReportItem>
                 );
               })}
             </ul>

@@ -21,6 +21,7 @@ import {
   REGLE_42,
   SIGNALEMENTS_ADMIN,
   SIGNALEMENTS_ORGANISATEUR,
+  calculerStatistiques,
 } from './mockData';
 
 export const getMotifs = () => MOTIFS;
@@ -64,7 +65,8 @@ function versUI(s) {
       : '',
 
     nb_signalants: s.nb_signalants ?? 1,
-    priorite: s.priorite || 'normale',
+    priorite: s.priorite ||
+  (['menaces', 'discours_haineux'].includes(s.categorie) ? 'haute' : 'normale'),
     auteur_nom: s.declarant_nom || '',
     regle: s.regle,
   };
@@ -188,4 +190,24 @@ export async function traiterSignalement(id, decision) {
 
   const data = await api.patch(`/signalements/${id}/traiter/`, { decision });
   return versUI(data);
+}
+export async function listSimilaires(id) {
+  if (IS_DEMO) {
+    return mockResponse([
+      { id: 99, description: 'Exemple similaire', score: 0.85, meme_contenu: false },
+    ], 300);
+  }
+  return api.get(`/signalements/${id}/similaires/`);
+}
+export async function remplacerPhoto(publicationId, image) {
+  if (IS_DEMO) {
+    return mockResponse({ id: publicationId, image }, 300);
+  }
+  return api.patch(`/publications/${publicationId}/`, { image });
+}
+export async function getStatistiques() {
+  if (IS_DEMO) {
+    return mockResponse(calculerStatistiques());
+  }
+  return api.get('/signalements/statistiques/');
 }

@@ -27,6 +27,7 @@ class CampagnePermission(BasePermission):
                 "partial_update",
                 "destroy",
                 "photo",
+                "classer_campagne",
             ]
 
         # L'organisateur peut gérer ses campagnes.
@@ -35,6 +36,8 @@ class CampagnePermission(BasePermission):
                 "create",
                 "comparer",
                 "suggerer_besoins",
+                "prediction_succes",
+                "simuler_campagne",
                 "update",
                 "partial_update",
                 "destroy",
@@ -58,6 +61,7 @@ class CampagnePermission(BasePermission):
                 "partial_update",
                 "destroy",
                 "photo",
+                "classer_campagne",
             ]
 
         if user.role == "organisateur":

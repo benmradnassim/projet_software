@@ -14,6 +14,7 @@ import {
 import CompareCampaignButton from '../components/CompareCampaignButton';
 import { formatNumber } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
+import BandeAnnonce from '../components/BandeAnnonce';
 import {
   cloturerCampagne,
   deleteCampagne,
@@ -25,7 +26,8 @@ import { downloadCampaignWorkbook, printCampaignSheet } from '../campaignExports
 import { pctCampagne } from '../components/CampaignCard';
 import CampaignPosterButton from '../components/CampaignPosterButton';
 import '../campagnes.css';
-
+import Pilotage from '../components/Pilotage';
+import Jumeau from '../components/Jumeau';
 const ETATS = {
   brouillon: ['wait', 'Brouillon'],
   en_cours: ['ok', 'En cours'],
@@ -91,6 +93,13 @@ function Row({ c, index, onDelete, onPublier, onCloturer,onExportPdf, actionEnCo
       </div>
 
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {c.statut === 'en_cours' && (
+  <Pilotage c={c} />
+)}
+{c.statut === 'en_cours' && <BandeAnnonce c={c} />}
+{c.statut === 'brouillon' && (
+  <Jumeau c={c} />
+)}
         {c.statut === 'brouillon' && (
           <>
             <Button

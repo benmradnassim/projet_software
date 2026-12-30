@@ -1,0 +1,749 @@
+/* =========================================
+   MOUBEDRA DERJA AI
+========================================= */
+
+.derjaContainer {
+
+  color: #18345f;
+
+  animation: derjaOpen 0.55s ease-out;
+
+}
+
+
+/* =========================================
+   EN-TÊTE
+========================================= */
+
+.derjaHeader {
+
+  position: relative;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 18px;
+
+  padding: 26px;
+
+  border-radius: 22px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #10284c,
+      #234b7c
+    );
+
+  color: white;
+
+  overflow: hidden;
+
+  box-shadow:
+    0 15px 35px rgba(15, 42, 80, 0.18);
+
+}
+
+.derjaHeader::before {
+
+  content: "";
+
+  position: absolute;
+
+  width: 220px;
+
+  height: 220px;
+
+  background: rgba(116, 255, 220, 0.09);
+
+  border-radius: 50%;
+
+  right: -70px;
+
+  top: -100px;
+
+  animation: derjaGlow 5s ease-in-out infinite;
+
+  pointer-events: none;
+
+}
+
+.derjaHeader h2 {
+
+  color: white;
+
+  margin: 0;
+
+  font-size: 23px;
+
+  font-weight: 800;
+
+}
+
+.derjaHeader p {
+
+  color: #d5e4ff;
+
+  margin: 7px 0 0;
+
+  font-size: 14px;
+
+}
+
+
+/* =========================================
+   LOGO ANIMÉ
+========================================= */
+
+.derjaLogo {
+
+  width: 62px;
+
+  height: 62px;
+
+  flex-shrink: 0;
+
+  display: grid;
+
+  place-items: center;
+
+  border-radius: 20px;
+
+  background: rgba(255, 255, 255, 0.13);
+
+  border: 1px solid rgba(255, 255, 255, 0.15);
+
+  color: #9ff5df;
+
+  animation: derjaFloat 3s ease-in-out infinite;
+
+}
+
+.derjaSpark {
+
+  color: #ffbd91;
+
+  margin-left: auto;
+
+  animation: derjaPulse 2s ease-in-out infinite;
+
+}
+
+
+/* =========================================
+   GRILLE DE TRADUCTION
+========================================= */
+
+.derjaGrid {
+
+  display: grid;
+
+  grid-template-columns: 1fr 44px 1fr;
+
+  align-items: center;
+
+  gap: 12px;
+
+  margin-top: 24px;
+
+  perspective: 1000px;
+
+}
+
+
+/* =========================================
+   CARTES AVEC EFFET 3D
+========================================= */
+
+.derjaCard {
+
+  align-self: stretch;
+
+  min-width: 0;
+
+  padding: 22px;
+
+  background: #f6f8fc;
+
+  border: 1px solid #e1e8f2;
+
+  border-radius: 20px;
+
+  overflow-wrap: anywhere;
+
+  animation: derjaCardIn 0.6s ease-out;
+
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+
+}
+
+.derjaCard:hover {
+
+  transform:
+    perspective(900px)
+    rotateX(3deg)
+    translateY(-5px);
+
+  box-shadow:
+    0 18px 35px rgba(22, 49, 91, 0.12);
+
+  border-color: #a2badb;
+
+}
+
+.derjaCard h3 {
+
+  color: #18345f;
+
+  margin: 18px 0 12px;
+
+  font-size: 19px;
+
+  font-weight: 800;
+
+}
+
+.derjaCard p {
+
+  line-height: 1.9;
+
+  white-space: pre-wrap;
+
+}
+
+
+/* =========================================
+   CARTE TUNISIENNE
+========================================= */
+
+.derjaArabic {
+
+  background:
+    linear-gradient(
+      145deg,
+      #edfff8,
+      #f5fffc
+    );
+
+  border: 1px solid #b9ebdb;
+
+}
+
+.derjaArabic:hover {
+
+  border-color: #65cfad;
+
+  box-shadow:
+    0 18px 35px rgba(43, 164, 124, 0.15);
+
+}
+
+.derjaArabic [dir="rtl"] {
+
+  font-family:
+    Tahoma,
+    Arial,
+    sans-serif;
+
+  font-size: 21px;
+
+  line-height: 2;
+
+  color: #115b4a;
+
+  text-align: right;
+
+  animation: derjaText 0.7s ease-out;
+
+}
+
+
+/* =========================================
+   BADGES DES LANGUES
+========================================= */
+
+.derjaLanguage {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 8px 14px;
+
+  background: white;
+
+  border-radius: 30px;
+
+  font-weight: 700;
+
+  font-size: 15px;
+
+  box-shadow:
+    0 4px 12px rgba(20, 48, 85, 0.07);
+
+}
+
+
+/* =========================================
+   ICÔNE CENTRALE
+========================================= */
+
+.derjaExchange {
+
+  display: grid;
+
+  place-items: center;
+
+  width: 44px;
+
+  height: 44px;
+
+  background:
+    linear-gradient(
+      135deg,
+      #e34b30,
+      #ff805d
+    );
+
+  color: white;
+
+  border-radius: 50%;
+
+  box-shadow:
+    0 8px 18px rgba(227, 75, 48, 0.25);
+
+  animation:
+    derjaFloat 3s infinite ease-in-out;
+
+}
+
+
+/* =========================================
+   CHARGEMENT IA
+========================================= */
+
+.derjaLoading {
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 50px 15px;
+
+  text-align: center;
+
+}
+
+.derjaLoading h3 {
+
+  margin-top: 18px;
+
+  color: #18345f;
+
+}
+
+.derjaLoading p {
+
+  color: #63748c;
+
+}
+
+.derjaSpinner {
+
+  color: #e34b30;
+
+  animation: derjaSpin 1s linear infinite;
+
+}
+
+.derjaLoadingBar {
+
+  width: 220px;
+
+  max-width: 100%;
+
+  height: 6px;
+
+  border-radius: 20px;
+
+  background: #e8edf5;
+
+  overflow: hidden;
+
+  margin-top: 15px;
+
+}
+
+.derjaLoadingBar span {
+
+  display: block;
+
+  width: 40%;
+
+  height: 100%;
+
+  background:
+    linear-gradient(
+      90deg,
+      #e34b30,
+      #ffad83
+    );
+
+  border-radius: 20px;
+
+  animation:
+    derjaProgress 1.3s infinite ease-in-out;
+
+}
+
+
+/* =========================================
+   BOUTON COPIER
+========================================= */
+
+.derjaActions {
+
+  display: flex;
+
+  justify-content: center;
+
+  margin-top: 24px;
+
+}
+
+.derjaActions button {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  border: none;
+
+  background: #1c3968;
+
+  color: white;
+
+  padding: 13px 25px;
+
+  border-radius: 30px;
+
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition:
+    transform 0.3s ease,
+    background 0.3s ease,
+    box-shadow 0.3s ease;
+
+}
+
+.derjaActions button:hover {
+
+  transform: translateY(-4px);
+
+  background: #e34b30;
+
+  box-shadow:
+    0 10px 25px rgba(227, 75, 48, 0.22);
+
+}
+
+.derjaActions button:active {
+
+  transform: scale(0.96);
+
+}
+
+
+/* =========================================
+   MESSAGES
+========================================= */
+
+.derjaError {
+
+  margin-top: 20px;
+
+  padding: 16px;
+
+  background: #fff0ec;
+
+  border: 1px solid #ffc6b9;
+
+  border-radius: 14px;
+
+  color: #a82a16;
+
+  overflow-wrap: anywhere;
+
+}
+
+.derjaUnavailable {
+
+  color: #675733;
+
+  font-size: 14px;
+
+}
+
+
+/* =========================================
+   PIED DE PAGE
+========================================= */
+
+.derjaFooter {
+
+  display: flex;
+
+  justify-content: center;
+
+  align-items: center;
+
+  gap: 8px;
+
+  margin-top: 24px;
+
+  padding: 15px;
+
+  background: #f3f6fb;
+
+  color: #536987;
+
+  border-radius: 14px;
+
+  font-size: 13px;
+
+}
+
+
+/* =========================================
+   ANIMATIONS
+========================================= */
+
+@keyframes derjaOpen {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+      perspective(1000px)
+      rotateX(10deg)
+      translateY(20px)
+      scale(0.96);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform:
+      perspective(1000px)
+      rotateX(0)
+      translateY(0)
+      scale(1);
+
+  }
+
+}
+
+@keyframes derjaFloat {
+
+  0%, 100% {
+
+    transform: translateY(0);
+
+  }
+
+  50% {
+
+    transform: translateY(-6px);
+
+  }
+
+}
+
+@keyframes derjaPulse {
+
+  0%, 100% {
+
+    opacity: 1;
+
+    transform: scale(1);
+
+  }
+
+  50% {
+
+    opacity: 0.6;
+
+    transform: scale(1.18);
+
+  }
+
+}
+
+@keyframes derjaGlow {
+
+  0%, 100% {
+
+    transform: scale(1);
+
+  }
+
+  50% {
+
+    transform: scale(1.4);
+
+  }
+
+}
+
+@keyframes derjaSpin {
+
+  to {
+
+    transform: rotate(360deg);
+
+  }
+
+}
+
+@keyframes derjaProgress {
+
+  from {
+
+    transform: translateX(-100%);
+
+  }
+
+  to {
+
+    transform: translateX(260%);
+
+  }
+
+}
+
+@keyframes derjaCardIn {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+      translateY(18px)
+      rotateY(8deg);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform:
+      translateY(0)
+      rotateY(0);
+
+  }
+
+}
+
+@keyframes derjaText {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateX(15px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateX(0);
+
+  }
+
+}
+
+
+/* =========================================
+   RESPONSIVE MOBILE
+========================================= */
+
+@media (max-width: 700px) {
+
+  .derjaGrid {
+
+    grid-template-columns: 1fr;
+
+  }
+
+  .derjaExchange {
+
+    justify-self: center;
+
+  }
+
+  .derjaHeader {
+
+    padding: 18px;
+
+    gap: 12px;
+
+  }
+
+  .derjaHeader h2 {
+
+    font-size: 18px;
+
+  }
+
+  .derjaCard {
+
+    padding: 16px;
+
+  }
+
+  .derjaLogo {
+
+    width: 48px;
+
+    height: 48px;
+
+  }
+
+}
+
+
+/* Accessibilité */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .derjaContainer,
+  .derjaContainer *,
+  .derjaHeader::before {
+
+    animation: none !important;
+
+    transition: none !important;
+
+  }
+
+}

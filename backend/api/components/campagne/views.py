@@ -2,13 +2,13 @@
 
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
-
+from .classification import classer
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
-
+from .prediction import predire, charger
 from api.models import Campagne
 from api.serializers.campagne import CampagnePhotoSerializer, CampagneSerializer
 from api.components.campagne.permissions import CampagnePermission
@@ -103,6 +103,11 @@ class CampagneViewSet(viewsets.ModelViewSet):
             )
 
         return Response(resultats)
+
+
+
+
+    
 
 
 
@@ -264,3 +269,270 @@ class CampagneViewSet(viewsets.ModelViewSet):
             campagne.photo.storage.delete(ancienne)
 
         return Response(self.get_serializer(campagne).data)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="prediction-succes"
+    )
+    def prediction_succes(self, request, pk=None):
+        """Prédiction du succès avec Random Forest."""
+
+        campagne = self.get_object()
+
+        taux = (
+            request.data.get("tnd_par_usd")
+            if hasattr(request.data, "get")
+            else None
+        )
+
+        if isinstance(taux, bool) or not isinstance(
+            taux, (str, int, float)
+        ):
+            return Response(
+                {"detail": "Veuillez renseigner le taux de change."},
+                status=400
+            )
+
+        try:
+            charger()
+
+        except (OSError, ValueError, KeyError, TypeError):
+            logger.exception("Chargement du modèle impossible")
+
+            return Response(
+                {"detail": "Modèle IA indisponible."},
+                status=503
+            )
+
+        try:
+            score = predire(
+                campagne.titre,
+                campagne.date_debut,
+                campagne.date_fin,
+                campagne.objectif_montant,
+                taux
+            )
+
+        except (ValueError, OverflowError):
+            return Response(
+                {
+                    "detail": "Vérifie le taux, le titre, "
+                              "la durée et l’objectif."
+                },
+                status=400
+            )
+
+        except (TypeError, KeyError, IndexError, ZeroDivisionError):
+            logger.exception("Erreur du modèle")
+
+            return Response(
+                {"detail": "Prédiction indisponible."},
+                status=503
+            )
+
+        return Response({
+            "campagne_id": campagne.id,
+            "titre": campagne.titre,
+            "score": round(score * 100, 1),
+            "modele": "Random Forest",
+            "source": "Kickstarter",
+            "experimental": True,
+        })
+        
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="classer-campagne"
+    )
+    def classer_campagne(self, request):
+        """Classification automatique pour l'administration."""
+       
+
+        if not hasattr(request.data, "get"):
+
+            return Response(
+                {"detail": "Données invalides."},
+                status=400
+            )
+
+        titre = request.data.get(
+            "titre",
+            ""
+        )
+
+        description = request.data.get(
+            "description",
+            ""
+        )
+
+        if not isinstance(titre, str) or not isinstance(
+            description, str
+        ):
+
+            return Response(
+                {"detail": "Texte invalide."},
+                status=400
+            )
+
+        titre = titre.strip()
+
+        description = description.strip()
+
+        if not titre and not description:
+
+            return Response(
+                {
+                    "detail": (
+                        "Veuillez renseigner un titre "
+                        "ou une description."
+                    )
+                },
+                status=400
+            )
+
+        if len(titre) > 200 or len(description) > 20000:
+
+            return Response(
+                {"detail": "Texte trop long."},
+                status=400
+            )
+
+        texte = f"{titre} {description}"
+
+        try:
+
+            resultat = classer(texte)
+
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            ZeroDivisionError
+        ):
+
+            logger.exception(
+                "Erreur de classification des campagnes"
+            )
+
+            return Response(
+                {
+                    "detail": (
+                        "Le modèle de classification "
+                        "est indisponible."
+                    )
+                },
+                status=503
+            )
+
+        return Response({
+
+            "categorie": resultat["categorie"],
+
+            "termes": resultat["termes"],
+
+            "scores": resultat["scores"],
+
+            "modele": "TF-IDF + Logistic Regression",
+
+        })
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="simuler"
+    )
+    def simuler_campagne(self, request, pk=None):
+
+        """Simulation virtuelle d'une campagne."""
+
+        from .simulation import simuler
+
+        campagne = self.get_object()
+
+        # Vérification du propriétaire
+
+        if (
+            request.user.role != "organisateur"
+            or campagne.organisateur_id != request.user.id
+        ):
+
+            return Response(
+                {
+                    "detail": "Accès refusé."
+                },
+                status=403
+            )
+
+        # Simulation réservée aux brouillons
+
+        if campagne.statut != "brouillon":
+
+            return Response(
+                {
+                    "detail": (
+                        "La simulation est réservée "
+                        "aux campagnes en brouillon."
+                    )
+                },
+                status=400
+            )
+
+        if not isinstance(request.data, dict):
+
+            return Response(
+                {"detail": "Données invalides."},
+                status=400
+            )
+
+        try:
+
+            resultat = simuler(
+                campagne,
+                request.data
+            )
+
+            return Response(
+                resultat,
+                status=200
+            )
+
+        except (
+            ValueError,
+            TypeError,
+            OverflowError
+        ):
+
+            return Response(
+                {
+                    "detail": (
+                        "Vérifiez les paramètres du brouillon "
+                        "et de la simulation. "
+                        "Le taux doit être positif, "
+                        "le titre doit contenir entre 3 et 150 caractères, "
+                        "la durée entre 2 et 60 jours "
+                        "et l'objectif entre 50 et 100 000 USD "
+                        "après conversion."
+                    )
+                },
+                status=400
+            )
+
+        except (
+            OSError,
+            KeyError,
+            IndexError
+        ):
+
+            return Response(
+                {
+                    "detail": "Modèle IA indisponible."
+                },
+                status=503
+            )
+
+
+
+
+    

@@ -22,6 +22,63 @@ import { BESOINS, CAMPAGNES, CAMPAGNES_EN_REVUE, CATEGORIES, DETAILS, FAVORIS, M
 const favoris = new Set(FAVORIS);
 let enRevue = [...CAMPAGNES_EN_REVUE];
 
+// Prédiction du succès par Machine Learning
+export async function predireSucces(id, taux) {
+  if (IS_DEMO) {
+    throw new Error(
+      'La prédiction IA nécessite une connexion au backend.'
+    );
+  }
+
+  return api.post(
+    `/campagnes/${id}/prediction-succes/`,
+    {
+      tnd_par_usd: taux,
+    }
+  );
+}
+
+
+// ========================================
+// Classification automatique des campagnes
+// Réservée à l'administration
+// ========================================
+
+export async function classerCampagne(
+  titre,
+  description
+) {
+
+  if (IS_DEMO) {
+
+    throw new Error(
+      'La classification nécessite le backend.'
+    );
+
+  }
+
+  return api.post(
+
+    '/campagnes/classer-campagne/',
+
+    {
+      titre,
+      description,
+    }
+
+  );
+
+}
+
+
+
+
+
+
+
+
+
+
 /* ---------- données de démo modifiables (VITE_DEMO=true) ---------- */
 let campagnes = CAMPAGNES.map((c) => ({ ...c }));
 let mesCampagnes = MES_CAMPAGNES.map((o) => (o.etat === 'live' ? { ...CAMPAGNES.find((c) => c.id === o.id), etat: 'live' } : { ...o }));
@@ -515,4 +572,18 @@ export async function estimerTrajetCampagne(depart, destination, signal) {
     secondes: trajet.duration,
     metres: trajet.distance,
   };
+}
+
+
+// ======================================================
+// Jumeau numérique intelligent
+// ======================================================
+
+export function simulerCampagne(id, params) {
+
+  return api.post(
+    `/campagnes/${id}/simuler/`,
+    params
+  );
+
 }

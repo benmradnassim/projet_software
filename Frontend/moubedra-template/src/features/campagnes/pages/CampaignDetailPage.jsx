@@ -11,6 +11,7 @@ import { demanderParticipationCampagne, getBesoins, getCampagne, getCampagneDeta
 import { isTerminee, pctCampagne } from '../components/CampaignCard';
 import NeedsList, { articlesManquants } from '../components/NeedsList';
 import CampaignReadButton from '../components/CampaignReadButton';
+import TraductionDerja from '../components/TraductionDerja';
 import CampaignJourneyButton from '../components/CampaignJourneyButton';
 import { IS_DEMO } from '../../../lib/api';
 import '../campagnes.css';
@@ -28,6 +29,42 @@ function RichText({ text }) {
 function DonatePanel({ c, besoins, details, evenements, mode, setMode, ring, panelRef, participation, openParticipation }) {
   const navigate = useNavigate();
   const [amt, setAmt] = useState(50);
+  
+
+  // Simulateur d'impact financier
+
+const objectifImpact = Number(c.objectif_montant);
+
+const collecteImpact = Number(c.montant_collecte);
+
+const montantApresDon = collecteImpact + Number(amt);
+
+const avantDon = objectifImpact > 0
+  ? (collecteImpact / objectifImpact) * 100
+  : 0;
+
+const apresDon = objectifImpact > 0
+  ? (montantApresDon / objectifImpact) * 100
+  : 0;
+
+const resteApresDon = Math.max(
+  0,
+  objectifImpact - montantApresDon
+);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   const [qty, setQty] = useState([]);
   const done = isTerminee(c);
   const p = pctCampagne(c);
@@ -83,12 +120,168 @@ function DonatePanel({ c, besoins, details, evenements, mode, setMode, ring, pan
                     </button>
                   ))}
                 </div>
-                <div className="impact3" aria-live="polite" key={amt} style={{ animation: 'pgin .3s var(--out)' }}>
-                  <Gift size={16} aria-hidden="true" />
-                  <span>
-                    {amt} TND {details?.impact?.[amt]}
-                  </span>
-                </div>
+                {/* Simulateur d'impact financier */}
+
+<div
+  style={{
+    marginTop: 18,
+    padding: 16,
+    border: '1px solid var(--line)',
+    borderRadius: 16,
+  }}
+>
+
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 14,
+    }}
+  >
+    <Gift
+      size={19}
+      aria-hidden="true"
+      color="var(--orange)"
+    />
+
+    <strong>
+      Simuler mon impact
+    </strong>
+  </div>
+
+
+  <label
+    htmlFor="montant-impact"
+    style={{
+      display: 'block',
+      marginBottom: 10,
+    }}
+  >
+    Mon don : {amt} TND
+  </label>
+
+
+  <input
+    id="montant-impact"
+    type="range"
+    min="1"
+    max="1000"
+    step="1"
+    value={amt}
+    onChange={(e) =>
+      setAmt(Number(e.target.value))
+    }
+    style={{
+      width: '100%',
+      accentColor: 'var(--orange)',
+      cursor: 'pointer',
+    }}
+  />
+
+
+  <div
+    style={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      fontSize: 13,
+      marginTop: 5,
+    }}
+  >
+    <span>1 TND</span>
+    <span>1 000 TND</span>
+  </div>
+
+
+  <div
+    style={{
+      display: 'grid',
+      gap: 12,
+      marginTop: 18,
+    }}
+  >
+
+    {/* Progression actuelle */}
+
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          marginBottom: 6,
+        }}
+      >
+        <span>Avant mon don</span>
+        <strong>
+          {avantDon.toFixed(1)} %
+        </strong>
+      </div>
+
+      <ProgressBar
+        value={Math.min(100, avantDon)}
+        height={8}
+        label="Progression actuelle"
+      />
+    </div>
+
+
+    {/* Progression après le don */}
+
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          marginBottom: 6,
+        }}
+      >
+        <span>Après mon don</span>
+
+        <strong
+          style={{
+            color: 'var(--ok-fg)',
+          }}
+        >
+          {apresDon.toFixed(1)} %
+        </strong>
+      </div>
+
+      <ProgressBar
+        value={Math.min(100, apresDon)}
+        tone="warm"
+        height={8}
+        label="Progression simulée"
+      />
+    </div>
+
+
+    {/* Résultat de la simulation */}
+
+    <div
+      className="impact3"
+      aria-live="polite"
+    >
+      <Gift size={18} aria-hidden="true" />
+
+      <span>
+        {resteApresDon > 0
+          ? `Après votre don, il resterait ${resteApresDon.toFixed(3)} TND à collecter.`
+          : 'Avec votre don, l’objectif serait atteint !'}
+      </span>
+    </div>
+
+  </div>
+
+</div>
+
+
+
+
+
+
+
+
+
               </>
             )}
             <Button block size="wide" icon={Heart} style={{ marginTop: 14, height: 52 }} onClick={() => navigate(`/campagnes/${c.id}/don?montant=${amt}`)}>
@@ -600,6 +793,10 @@ if (c.statut === 'cloturee') {
           <h1 className="dtitle">{c.titre}</h1>
        
 <CampaignReadButton key={c.id} campagne={c} />
+<TraductionDerja
+  key={`derja-${c.id}-${c.titre}-${c.description}`}
+  campagne={c}
+/>
 
           <div className="dmeta">
             <Badge tone={done ? 'grey' : 'ok'}>● {done ? 'Terminée' : 'En cours'}</Badge>

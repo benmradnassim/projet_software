@@ -1,0 +1,755 @@
+/* ==========================================
+   PAGE PRINCIPALE
+========================================== */
+
+.pg.mbAffiche {
+  max-width: 1120px;
+  margin-inline: auto;
+
+  display: grid;
+
+  gap: 28px;
+
+  color: #183660;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* ==========================================
+   CARTES PRINCIPALES
+========================================== */
+
+.mbAffiche .maHero,
+.mbAffiche > .panel {
+
+  background: white;
+
+  border: 1px solid #dfe5eb;
+
+  border-radius: 26px;
+
+  overflow: hidden;
+
+  box-shadow:
+    0 14px 40px #1632550c;
+}
+
+
+/* ==========================================
+   ORGANISATION EN DEUX COLONNES
+========================================== */
+
+.mbAffiche .maHero {
+
+  display: grid;
+
+  grid-template-columns: 1.18fr 1fr;
+}
+
+
+/* ==========================================
+   IMAGE DE LA CAMPAGNE
+========================================== */
+
+.mbAffiche .maPhoto {
+
+  position: relative;
+
+  isolation: isolate;
+
+  overflow: hidden;
+
+  display: flex;
+
+  flex-direction: column;
+
+  justify-content: space-between;
+
+  gap: 100px;
+
+  background: #244974;
+
+  padding: clamp(22px, 3vw, 40px);
+}
+
+
+/* Image principale */
+
+.mbAffiche .maPhoto img,
+.mbAffiche .maPhoto::after {
+
+  position: absolute;
+
+  inset: 0;
+
+  width: 100%;
+
+  height: 100%;
+
+  object-fit: cover;
+
+  z-index: -2;
+}
+
+
+/* Dégradé sur la photographie */
+
+.mbAffiche .maPhoto::after {
+
+  content: "";
+
+  background: linear-gradient(
+    180deg,
+    #09244722,
+    transparent 20%,
+    #081c39a8 60%,
+    #081c39fa
+  );
+
+  z-index: -1;
+}
+
+
+/* ==========================================
+   BADGES STATUT ET CATÉGORIE
+========================================== */
+
+.mbAffiche .maTags {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  gap: 8px;
+}
+
+
+.mbAffiche .maTags > * {
+
+  background: #ffffff;
+
+  color: #183660;
+}
+
+
+.mbAffiche .maTags > *:first-child {
+
+  background: #dcf5dc;
+
+  color: #205a39;
+}
+
+
+/* Point vert du statut */
+
+.mbAffiche .maTags > *:first-child::before {
+
+  content: "";
+
+  width: 7px;
+
+  height: 7px;
+
+  display: inline-block;
+
+  border-radius: 50%;
+
+  background: #238158;
+
+  margin-right: 5px;
+}
+
+
+/* ==========================================
+   TITRE DE LA CAMPAGNE
+========================================== */
+
+.mbAffiche header,
+.mbAffiche h1 {
+
+  color: white;
+}
+
+
+.mbAffiche h1 {
+
+  font-size: clamp(28px, 3vw, 46px);
+
+  letter-spacing: -0.035em;
+
+  line-height: 1.13;
+
+  margin: 0 0 14px;
+
+  text-wrap: balance;
+}
+
+
+/* Décoration orange au-dessus du titre */
+
+.mbAffiche .maPhoto header::before {
+
+  content: "";
+
+  display: block;
+
+  width: 68px;
+
+  height: 6px;
+
+  background: #ff895d;
+
+  margin-bottom: 18px;
+
+  transform: rotate(-4deg);
+
+  border-radius: 100% 30%;
+}
+
+
+/* ==========================================
+   INFORMATIONS À DROITE
+========================================== */
+
+.mbAffiche .maInfos {
+
+  display: grid;
+
+  gap: 16px;
+
+  align-content: center;
+
+  padding: clamp(20px, 3vw, 36px);
+
+  min-width: 0;
+
+  background: linear-gradient(
+    135deg,
+    #172f56,
+    #091b39
+  );
+
+  color: #eff5ff;
+}
+
+
+/* Date de fin */
+
+.mbAffiche .maInfos b {
+
+  font-size: 14px;
+
+  color: #ffb290;
+}
+
+
+/* Description */
+
+.mbAffiche .maInfos p {
+
+  margin: 0;
+
+  white-space: pre-wrap;
+}
+
+
+/* ==========================================
+   STATISTIQUES FINANCIÈRES
+========================================== */
+
+.mbAffiche .maResult {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 16px;
+
+  font-size: 14px;
+}
+
+
+/* Montant collecté */
+
+.mbAffiche .maResult strong {
+
+  display: block;
+
+  font: 800 clamp(24px, 3vw, 36px) var(--body);
+
+  letter-spacing: -0.04em;
+}
+
+
+/* Libellé du montant */
+
+.mbAffiche .maResult small {
+
+  color: #a9c2e8;
+
+  font-size: 13px;
+}
+
+
+/* ==========================================
+   CERCLE DE FINANCEMENT
+========================================== */
+
+.mbAffiche .maDial {
+
+  width: clamp(78px, 9vw, 106px);
+
+  flex: none;
+
+  aspect-ratio: 1;
+
+  display: grid;
+
+  place-items: center;
+
+  position: relative;
+
+  font-weight: 800;
+
+  color: #91f4d2;
+}
+
+
+/* Cercle SVG */
+
+.mbAffiche .maDial svg {
+
+  position: absolute;
+
+  inset: 0;
+
+  fill: none;
+
+  stroke-width: 8;
+
+  transform: rotate(-90deg);
+}
+
+
+/* ==========================================
+   LIEU DE COLLECTE
+========================================== */
+
+.mbAffiche .maLieu {
+
+  border-top: 1px solid #ffffff30;
+
+  padding-top: 16px;
+
+  font-size: 14px;
+}
+
+
+.mbAffiche .maLieu h2 {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  font-size: 17px;
+
+  margin: 0 0 6px;
+
+  color: white;
+}
+
+
+.mbAffiche .maLieu svg {
+
+  color: #ffb290;
+}
+
+
+/* Lien vers la carte */
+
+.mbAffiche .maLieu a {
+
+  display: inline-block;
+
+  margin-top: 8px;
+
+  text-decoration: underline;
+
+  text-underline-offset: 4px;
+
+  color: #91f4d2;
+}
+
+
+/* ==========================================
+   PERSONNALISATION DE L'AFFICHE
+========================================== */
+
+.mbAffiche > .panel {
+
+  padding: clamp(18px, 3vw, 38px);
+}
+
+
+.mbAffiche > .panel > .h {
+
+  font-size: clamp(21px, 2vw, 30px);
+
+  margin-bottom: 20px;
+}
+
+
+/* Décoration sous le titre */
+
+.mbAffiche > .panel > .h span::after {
+
+  content: "";
+
+  display: block;
+
+  width: 48px;
+
+  height: 4px;
+
+  background: #ed6139;
+
+  margin-top: 10px;
+}
+
+
+/* ==========================================
+   STUDIO DE PERSONNALISATION
+========================================== */
+
+.mbAffiche .campaign-poster-studio {
+
+  display: grid;
+
+  grid-template-columns: 1fr 1.3fr;
+
+  align-items: center;
+
+  gap: clamp(20px, 4vw, 60px);
+}
+
+
+/* Partie formulaire */
+
+.mbAffiche .campaign-poster-settings {
+
+  display: grid;
+
+  gap: 22px;
+
+  min-width: 0;
+}
+
+
+/* ==========================================
+   FOND COLORÉ DE L'AFFICHE
+========================================== */
+
+.mbAffiche .campaign-poster-stage {
+
+  position: relative;
+
+  isolation: isolate;
+
+  overflow: hidden;
+
+  display: grid;
+
+  justify-items: center;
+
+  min-width: 0;
+
+  padding: 38px 22px;
+
+  border-radius: 20px;
+
+  background:
+
+    radial-gradient(
+      circle at 80% 25%,
+      #ffce9b,
+      transparent 38%
+    ),
+
+    linear-gradient(
+      125deg,
+      #ff8969,
+      #ffd9be
+    );
+}
+
+
+/* ==========================================
+   ONDES DÉCORATIVES ANIMÉES
+========================================== */
+
+.mbAffiche .campaign-poster-stage::before {
+
+  content: "";
+
+  position: absolute;
+
+  inset: -50%;
+
+  z-index: -1;
+
+  background: repeating-radial-gradient(
+
+    ellipse at 32% 46%,
+
+    transparent 0 24px,
+
+    #ffffff70 25px 26px,
+
+    transparent 27px 38px
+
+  );
+}
+
+
+/* ==========================================
+   CADRE DE L'AFFICHE
+========================================== */
+
+.mbAffiche .campaign-poster-frame {
+
+  position: relative;
+
+  width: 100%;
+
+  max-width: 325px;
+
+  overflow: hidden;
+
+  border-radius: 14px;
+
+  box-shadow:
+    0 22px 34px #60201950;
+
+  border: 6px solid white;
+}
+
+
+.mbAffiche .campaign-poster-frame canvas {
+
+  display: block;
+
+  width: 100%;
+
+  height: auto;
+}
+
+
+/* ==========================================
+   RESPONSIVE TABLETTE ET MOBILE
+========================================== */
+
+@media (max-width: 850px) {
+
+  .mbAffiche .maHero,
+  .mbAffiche .campaign-poster-studio {
+
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+
+  .mbAffiche .maPhoto {
+
+    min-height: 320px;
+  }
+
+
+  .mbAffiche .campaign-poster-settings .btn,
+  .mbAffiche .maInfos .btn {
+
+    white-space: normal;
+
+    height: auto;
+
+    min-height: 46px;
+
+    padding: 12px;
+  }
+
+}
+
+
+/* ==========================================
+   ACTIVATION DES ANIMATIONS
+========================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+
+
+  /* Zoom progressif de l'image */
+
+  .mbAffiche .maPhoto img {
+
+    animation:
+      maZoom 4s ease-out both;
+  }
+
+
+  /* Apparition du titre et des informations */
+
+  .mbAffiche .maPhoto header,
+  .mbAffiche .maInfos > * {
+
+    animation:
+      maRise 0.75s ease-out backwards;
+  }
+
+
+  /* Apparition décalée du lieu */
+
+  .mbAffiche .maInfos .maLieu {
+
+    animation-delay: 0.3s;
+  }
+
+
+  /* Cercle de financement animé */
+
+  .mbAffiche .maDial circle:last-child {
+
+    animation:
+      maDraw 1.7s ease-out backwards;
+  }
+
+
+  /* Animation des ondes */
+
+  .mbAffiche .campaign-poster-stage::before {
+
+    animation:
+      maWaves 4s ease-out both;
+  }
+
+
+  /* ======================================
+     APPARITION DE L'AFFICHE EN 3D
+  ====================================== */
+
+  .mbAffiche .campaign-poster-frame {
+
+    animation:
+      maPrint 1.2s 0.25s backwards;
+
+    transform:
+      perspective(950px)
+      rotateZ(-5deg);
+
+    transition:
+      transform 0.35s ease-out;
+  }
+
+
+  /* Rotation selon le mouvement de la souris */
+
+  .mbAffiche
+  .campaign-poster-stage:hover
+  .campaign-poster-frame {
+
+    transform:
+
+      perspective(950px)
+
+      rotateX(var(--ax, 0deg))
+
+      rotateY(var(--ay, 0deg))
+
+      scale(1.04);
+  }
+
+}
+
+
+/* ==========================================
+   ANIMATION D'APPARITION DE L'AFFICHE
+========================================== */
+
+@keyframes maPrint {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+
+      perspective(950px)
+
+      rotateY(70deg)
+
+      translateY(90px);
+  }
+
+}
+
+
+/* ==========================================
+   ANIMATION D'APPARITION DES TEXTES
+========================================== */
+
+@keyframes maRise {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateY(24px);
+  }
+
+}
+
+
+/* ==========================================
+   ANIMATION DE ZOOM
+========================================== */
+
+@keyframes maZoom {
+
+  from {
+
+    transform: scale(1.16);
+  }
+
+}
+
+
+/* ==========================================
+   ANIMATION DU CERCLE DE FINANCEMENT
+========================================== */
+
+@keyframes maDraw {
+
+  from {
+
+    stroke-dasharray: 0 100;
+  }
+
+}
+
+
+/* ==========================================
+   ANIMATION DES ONDES
+========================================== */
+
+@keyframes maWaves {
+
+  from {
+
+    transform:
+
+      rotate(-18deg)
+
+      scale(1.25);
+  }
+
+}

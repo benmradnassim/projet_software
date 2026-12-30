@@ -6,7 +6,8 @@ import { useApi } from '../../../lib/useApi';
 import { categorieCode, getCategories, listBesoins, listCampagnes, listFavoris, toggleFavori } from '../api';
 import CampaignCard, { isTerminee, pctCampagne } from '../components/CampaignCard';
 import '../campagnes.css';
-
+import { analyse } from '../analyse';
+import CarteBesoins from '../components/CarteBesoins';
 const CATS = getCategories();
 
 export default function CampaignsPage() {
@@ -33,9 +34,43 @@ export default function CampaignsPage() {
         (!region || c.ville === region) &&
         (!s || `${c.titre} ${c.ville} ${c.organisation}`.toLowerCase().includes(s)),
     );
-    return [...L].sort((a, b) =>
-      sort === 'pct' ? pctCampagne(b) - pctCampagne(a) : sort === 'new' ? b.cree_le.localeCompare(a.cree_le) : Number(isTerminee(a)) - Number(isTerminee(b)) || a.jours_restants - b.jours_restants,
-    );
+
+    return [...L].sort((a, b) => {
+
+  // Nouveau tri par urgence
+  if (sort === 'urgence') {
+    return analyse(b).score - analyse(a).score;
+  }
+
+  // Tri existant par financement
+  if (sort === 'pct') {
+    return pctCampagne(b) - pctCampagne(a);
+  }
+
+  // Tri existant par date de création
+  if (sort === 'new') {
+    return b.cree_le.localeCompare(a.cree_le);
+  }
+
+  // Tri existant par date de fin
+  return (
+    Number(isTerminee(a)) -
+    Number(isTerminee(b)) ||
+    a.jours_restants - b.jours_restants
+  );
+
+});
+
+
+
+
+
+
+
+
+
+
+
   }, [campagnes, k, region, q, sort, favIds, besoins]);
 
   const reset = () => {
@@ -70,6 +105,14 @@ export default function CampaignsPage() {
             value={sort}
             onChange={(e) => setSort(e.target.value)}
             options={[
+              {
+  value: 'urgence',
+  label: 'Les plus urgentes',
+},
+
+
+
+
               { value: 'end', label: 'Se termine bientôt' },
               { value: 'pct', label: 'Presque financées' },
               { value: 'new', label: 'Plus récentes' },
@@ -94,7 +137,19 @@ export default function CampaignsPage() {
         </div>
       </div>
 
+
+              {/* Carte thermique des besoins */}
+        <CarteBesoins
+        campagnes={campagnes}
+        choisir={(ville) => {reset();setRegion(ville);}}/>
+
       {loading ? (
+
+
+
+
+
+
         <div className="grid3" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} height={360} radius={20} />

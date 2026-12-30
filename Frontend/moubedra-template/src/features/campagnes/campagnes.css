@@ -1267,3 +1267,1601 @@
     100% { top: 88%; opacity: 0; }
   }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ======================================================
+   MÉTIER AVANCÉ
+   Carte thermique des besoins financiers en Tunisie
+   ====================================================== */
+
+
+/* Conteneur principal */
+
+.geoM {
+  margin: 18px 0;
+  padding: 18px;
+  color: var(--navy);
+}
+
+
+/* Titre de la carte */
+
+.geoM summary {
+  cursor: pointer;
+  font: 800 19px var(--display);
+}
+
+
+/* Organisation générale */
+
+.geoM-body {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 24px;
+  margin: 18px 0;
+}
+
+
+/* ======================================================
+   Partie gauche : carte géographique
+   ====================================================== */
+
+.geoM-map {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+
+  background:
+    radial-gradient(
+      var(--line-2) 1px,
+      transparent 1px
+    )
+    0 0 / 16px 16px
+    var(--info-bg);
+
+  border-radius: 18px;
+  padding: 12px;
+}
+
+
+/* Dimensions de la carte */
+
+.geoM-map svg {
+  height: 355px;
+  max-width: 100%;
+}
+
+
+/* Points interactifs */
+
+.geoM-map g {
+  cursor: pointer;
+}
+
+
+/* Indicateur de la ville sélectionnée */
+
+.geoM-map b {
+  background: var(--navy);
+  color: var(--paper);
+
+  padding: 7px 14px;
+  border-radius: 22px;
+}
+
+
+/* Cercle de sélection */
+
+.geoM-ring {
+  pointer-events: none;
+}
+
+
+/* Animation accessible */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .geoM-ring {
+    animation:
+      geoM-pulse
+      1.6s
+      ease-in-out
+      infinite
+      alternate;
+  }
+
+  @keyframes geoM-pulse {
+
+    to {
+      r: 18px;
+      opacity: .45;
+    }
+
+  }
+
+}
+
+
+/* ======================================================
+   Partie droite : statistiques et classement
+   ====================================================== */
+
+.geoM-rank {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+
+/* Montant total */
+
+.geoM-rank strong {
+  display: block;
+  color: var(--navy);
+
+  font: 800 29px var(--display);
+
+  margin: 4px 0 12px;
+}
+
+
+/* Liste des villes avec défilement */
+
+.geoM-list {
+  max-height: 290px;
+  overflow: auto;
+  padding: 4px;
+}
+
+
+/* Ligne d'une ville */
+
+.geoM-list button {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+
+  width: 100%;
+  gap: 6px;
+
+  padding: 9px 12px;
+  border-radius: 10px;
+
+  color: var(--navy);
+
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+
+  cursor: pointer;
+}
+
+
+/* Survol d'une ville */
+
+.geoM-list button:hover {
+  background: var(--soft);
+}
+
+
+/* Ville sélectionnée */
+
+.geoM-list button[aria-pressed="true"] {
+  background: var(--orange-l);
+  font-weight: 800;
+}
+
+
+/* Barres de progression */
+
+.geoM-list i {
+  display: block;
+
+  background: var(--line);
+
+  width: 100%;
+  height: 5px;
+
+  border-radius: 6px;
+}
+
+
+/* ======================================================
+   Légende
+   ====================================================== */
+
+.geoM-key,
+.geoM-foot {
+  display: flex;
+  flex-wrap: wrap;
+
+  gap: 12px;
+  align-items: center;
+}
+
+
+.geoM-key {
+  margin: 12px 0 4px;
+}
+
+
+.geoM small,
+.geoM-key {
+  font-size: 13px;
+}
+
+
+/* ======================================================
+   Partie inférieure : détails et actions
+   ====================================================== */
+
+.geoM-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+
+.geoM-foot div {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+
+
+.geoM-foot p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 4px 0;
+}
+
+
+/* Bouton rapport PDF */
+
+.geoM-foot button {
+  padding: 10px 14px;
+
+  border-radius: 24px;
+  cursor: pointer;
+
+  background: var(--info-bg);
+  color: var(--navy);
+
+  font-weight: 700;
+}
+
+
+/* Bouton filtrer */
+
+.geoM-foot button:last-child {
+  background: var(--navy);
+  color: var(--paper);
+}
+
+
+/* Navigation au clavier */
+
+.geoM :focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+}
+
+
+/* ======================================================
+   Responsive : tablettes et téléphones
+   ====================================================== */
+
+@media (max-width: 800px) {
+
+  .geoM-body {
+    grid-template-columns: 100%;
+    gap: 16px;
+  }
+
+  .geoM-map svg {
+    height: 270px;
+  }
+
+  .geoM {
+    padding: 13px;
+  }
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ======================================================
+   Bouton d'ouverture de la carte thermique
+   ====================================================== */
+
+.geoM-trigger {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  width: 100%;
+
+  margin: 18px 0;
+  padding: 18px 22px;
+
+  background: var(--paper);
+
+  border: 1px solid var(--line);
+  border-radius: 20px;
+
+  text-align: left;
+  cursor: pointer;
+
+  transition:
+    background 0.3s ease,
+    border-color 0.3s ease,
+    transform 0.3s ease;
+}
+
+
+/* Survol du bouton */
+
+.geoM-trigger:hover {
+  background: var(--info-bg);
+  border-color: var(--navy);
+
+  transform: translateY(-3px);
+}
+
+
+/* Icône de localisation */
+
+.geoM-trigger-icon {
+  width: 54px;
+  height: 54px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  border-radius: 16px;
+
+  background: var(--orange-l);
+  color: var(--orange);
+}
+
+
+/* Texte du bouton */
+
+.geoM-trigger-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  flex: 1;
+  min-width: 0;
+}
+
+
+.geoM-trigger-text strong {
+  font: 800 18px var(--display);
+  color: var(--navy);
+}
+
+
+.geoM-trigger-text span {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+
+/* Flèche à droite */
+
+.geoM-trigger-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 42px;
+  height: 42px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(--navy);
+  color: var(--paper);
+
+  transition: transform 0.3s ease;
+}
+
+
+.geoM-trigger:hover .geoM-trigger-arrow {
+  transform: translate(3px, -3px);
+}
+
+
+/* Contenu de la fenêtre */
+
+.geoM {
+  margin: 0;
+  padding: 0;
+}
+
+.geoM-body {
+  margin-top: 8px;
+}
+
+
+/* Accessibilité */
+
+.geoM-trigger:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 4px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+  .geoM-trigger,
+  .geoM-trigger-arrow {
+    transition: none;
+  }
+
+  .geoM-trigger:hover,
+  .geoM-trigger:hover .geoM-trigger-arrow {
+    transform: none;
+  }
+
+}
+
+
+/* Version mobile */
+
+@media (max-width: 600px) {
+
+  .geoM-trigger {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .geoM-trigger-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .geoM-trigger-text strong {
+    font-size: 15px;
+  }
+
+  .geoM-trigger-text span {
+    font-size: 13px;
+  }
+
+  .geoM-trigger-arrow {
+    width: 34px;
+    height: 34px;
+  }
+
+}
+
+
+
+
+/* ======================================================
+   ANIMATIONS MODERNES
+   Carte thermique interactive des campagnes
+   ====================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* ==========================================
+     1. Animation du bouton d'ouverture
+     ========================================== */
+
+  .geoM-trigger-icon,
+  .geoM-foot button {
+    transition: transform 0.24s ease;
+  }
+
+  .geoM-trigger:hover .geoM-trigger-icon {
+    transform: rotate(-8deg) scale(1.08);
+  }
+
+
+  /* ==========================================
+     2. Animation des boutons d'action
+     ========================================== */
+
+  .geoM-foot button:hover {
+    transform: translateY(-3px);
+  }
+
+  .geoM-foot button:active {
+    transform: scale(0.96);
+  }
+
+
+  /* ==========================================
+     3. Apparition progressive du contenu
+     ========================================== */
+
+  .geoM-map,
+  .geoM-rank strong,
+  .geoM-foot {
+    animation:
+      geoEntree 0.45s ease-out backwards;
+  }
+
+  .geoM-foot {
+    animation-delay: 0.2s;
+  }
+
+
+  /* ==========================================
+     4. Dessin progressif de la Tunisie
+     ========================================== */
+
+  .geoM-map polygon {
+    stroke-dasharray: 1600;
+
+    animation:
+      geoTrace 1.1s ease-out;
+  }
+
+
+  /* ==========================================
+     5. Apparition des points géographiques
+     ========================================== */
+
+  .geoM-map g {
+    transform-box: fill-box;
+    transform-origin: center;
+
+    animation:
+      geoPoint 0.48s 0.22s backwards;
+
+    transition:
+      transform 0.2s;
+  }
+
+
+  /* Agrandissement au survol */
+
+  .geoM-map g:hover {
+    transform: scale(1.18);
+  }
+
+
+  /* ==========================================
+     6. Effet radar de la ville sélectionnée
+     ========================================== */
+
+  .geoM-ring {
+
+    transition:
+      cx 0.36s ease,
+      cy 0.36s ease;
+
+    animation:
+      geoOnde 1.25s ease-out 3;
+  }
+
+
+  /* ==========================================
+     7. Apparition successive du classement
+     ========================================== */
+
+  .geoM-list button {
+
+    --delai: 0.32s;
+
+    animation:
+      geoEntree 0.32s var(--delai) backwards;
+
+    transition:
+      background-color 0.2s;
+  }
+
+
+  .geoM-list button:nth-child(1) {
+    --delai: 0.08s;
+  }
+
+  .geoM-list button:nth-child(2) {
+    --delai: 0.14s;
+  }
+
+  .geoM-list button:nth-child(3) {
+    --delai: 0.20s;
+  }
+
+  .geoM-list button:nth-child(4) {
+    --delai: 0.26s;
+  }
+
+
+  /* ==========================================
+     8. Remplissage animé des barres
+     ========================================== */
+
+  .geoM-list i > i {
+
+    transform-origin: left;
+
+    animation:
+      geoBarre 0.65s var(--delai)
+      ease-out backwards;
+
+    transition:
+      width 0.45s ease;
+  }
+
+
+  /* ==========================================
+     9. Animation du montant sélectionné
+     ========================================== */
+
+  .geoM-list button[aria-pressed="true"] b {
+
+    animation:
+      geoEntree 0.3s ease-out;
+  }
+
+
+  /* ==================================================
+     DÉFINITION DES ANIMATIONS
+     ================================================== */
+
+
+  /* Apparition douce depuis le bas */
+
+  @keyframes geoEntree {
+
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+  }
+
+
+  /* Dessin du contour de la Tunisie */
+
+  @keyframes geoTrace {
+
+    from {
+      stroke-dashoffset: 1600;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+
+  }
+
+
+  /* Apparition avec effet de rebond */
+
+  @keyframes geoPoint {
+
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+
+    70% {
+      transform: scale(1.13);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+  }
+
+
+  /* Effet d'onde circulaire */
+
+  @keyframes geoOnde {
+
+    from {
+      r: 9px;
+      opacity: 1;
+    }
+
+    to {
+      r: 21px;
+      opacity: 0.2;
+    }
+
+  }
+
+
+  /* Remplissage progressif */
+
+  @keyframes geoBarre {
+
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(1);
+    }
+
+  }
+
+}
+
+
+
+
+/* ======================================================
+   Effet lumineux au survol du bouton
+   ====================================================== */
+
+.geoM-trigger {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.geoM-trigger::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+  left: -100%;
+
+  width: 60%;
+  height: 100%;
+
+  background: linear-gradient(
+    110deg,
+    transparent,
+    var(--paper),
+    transparent
+  );
+
+  opacity: 0.65;
+
+  transform: skewX(-25deg);
+
+  pointer-events: none;
+  z-index: -1;
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .geoM-trigger:hover::before {
+    animation: geoLumiere 0.85s ease;
+  }
+
+  @keyframes geoLumiere {
+
+    from {
+      left: -100%;
+    }
+
+    to {
+      left: 150%;
+    }
+
+  }
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* ======================================================
+   ANIMATIONS AVANCÉES DE LA CARTE THERMIQUE
+   ====================================================== */
+
+
+/* Stabilisation des chiffres du compteur */
+
+.geoMontant {
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Onde radar invisible au repos */
+
+.geoEcho {
+  opacity: 0;
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* ==================================================
+     1. Balayage lumineux de la carte
+     ================================================== */
+
+  .geoM-map {
+    position: relative;
+    overflow: hidden;
+  }
+
+
+  .geoM-map::after {
+
+    content: "";
+
+    position: absolute;
+
+    inset: 0 0 auto;
+
+    height: 18%;
+
+    pointer-events: none;
+
+    background: linear-gradient(
+      transparent,
+      var(--navy-2)
+    );
+
+    border-bottom: 2px solid var(--navy);
+
+    animation:
+      geoScan 1.4s 0.2s both;
+  }
+
+
+  /* ==================================================
+     2. Onde radar dynamique
+     ================================================== */
+
+  .geoEcho {
+
+    animation:
+      geoEcho 1s 0.32s ease-out 2;
+  }
+
+
+  /* ==================================================
+     3. Remplissage de la barre sélectionnée
+     ================================================== */
+
+  .geoM-list button[aria-pressed="true"] i > i {
+
+    animation:
+      geoActif 0.55s ease-out;
+  }
+
+
+  /* ==================================================
+     Animation du balayage lumineux
+     ================================================== */
+
+  @keyframes geoScan {
+
+    0% {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+
+    25%,
+    70% {
+      opacity: 0.16;
+    }
+
+    100% {
+      transform: translateY(440%);
+      opacity: 0;
+    }
+
+  }
+
+
+  /* ==================================================
+     Animation radar
+     ================================================== */
+
+  @keyframes geoEcho {
+
+    from {
+      r: 9px;
+      opacity: 0.95;
+    }
+
+    to {
+      r: 38px;
+      opacity: 0;
+    }
+
+  }
+
+
+  /* ==================================================
+     Animation de la barre active
+     ================================================== */
+
+  @keyframes geoActif {
+
+    from {
+      transform: scaleX(0.15);
+    }
+
+    to {
+      transform: scaleX(1);
+    }
+
+  }
+
+}
+
+
+
+
+/* ======================================================
+   MICRO-INTERACTIONS MODERNES
+   ====================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* Déplacement léger du nom de la ville */
+
+  .geoM-list button > span {
+
+    transition:
+      transform 0.25s ease,
+      color 0.25s ease;
+  }
+
+  .geoM-list button:hover > span {
+
+    transform: translateX(5px);
+
+    color: var(--orange-d);
+  }
+
+
+  /* Réaction du montant au survol */
+
+  .geoM-list button > b {
+
+    display: inline-block;
+
+    transition:
+      transform 0.25s ease,
+      color 0.25s ease;
+  }
+
+  .geoM-list button:hover > b {
+
+    transform: scale(1.05);
+
+    color: var(--navy-2);
+  }
+
+
+  /* Effet de pression */
+
+  .geoM-list button:active {
+
+    transform: scale(0.985);
+  }
+
+
+  /* Indicateur de sélection */
+
+  .geoM-list button[aria-pressed="true"] {
+
+    box-shadow:
+      inset 4px 0 0 var(--orange);
+  }
+
+
+  /* Animation des légendes */
+
+  .geoM-key span {
+
+    display: inline-block;
+
+    transition: transform 0.25s ease;
+  }
+
+  .geoM-key span:hover {
+
+    transform: translateY(-3px);
+  }
+
+
+  /* Animation du montant national */
+
+  .geoM-rank strong {
+
+    display: block;
+
+    transform-origin: left;
+
+    transition:
+      transform 0.3s ease,
+      color 0.3s ease;
+  }
+
+  .geoM-rank strong:hover {
+
+    transform: scale(1.04);
+
+    color: var(--navy-2);
+  }
+
+
+  /* Effet sur l'indicateur sous la carte */
+
+  .geoM-map > b {
+
+    transition:
+      transform 0.3s ease,
+      background-color 0.3s ease;
+  }
+
+  .geoM-map > b:hover {
+
+    transform: translateY(-4px);
+
+    background: var(--navy-2);
+  }
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* =====================================================
+   BOUTON COMPACT MODERNE - CARTE THERMIQUE
+   ===================================================== */
+
+.geoMini-container {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin: 14px 0;
+}
+
+
+/* Bouton principal */
+
+.geoMini-btn {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  width: fit-content;
+  max-width: 100%;
+
+  padding: 8px 13px 8px 8px;
+
+  border-radius: 50px;
+
+  border: 1px solid var(--line);
+
+  background: var(--paper);
+
+  color: var(--navy);
+
+  cursor: pointer;
+
+  overflow: hidden;
+  isolation: isolate;
+
+  box-shadow:
+    0 4px 14px
+    color-mix(in srgb, var(--navy) 9%, transparent);
+
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease,
+    background 0.3s ease;
+}
+
+
+/* Icône de localisation */
+
+.geoMini-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(--orange-l);
+  color: var(--orange);
+
+  transition: background 0.3s ease;
+}
+
+
+/* Titre du bouton */
+
+.geoMini-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 15px;
+
+  color: var(--navy);
+}
+
+
+/* Indicateur du nombre de villes */
+
+.geoMini-count {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 7px;
+
+  padding: 5px 10px;
+
+  border-radius: 30px;
+
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+
+  font-size: 13px;
+  font-weight: 700;
+
+  white-space: nowrap;
+}
+
+
+/* Point lumineux */
+
+.geoMini-dot {
+  position: relative;
+
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+
+  background: var(--green);
+}
+
+
+.geoMini-dot::before {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  border-radius: 50%;
+
+  background: var(--green);
+
+  pointer-events: none;
+}
+
+
+/* Flèche à droite */
+
+.geoMini-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 28px;
+  height: 28px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(--navy);
+  color: var(--paper);
+
+  transition:
+    transform 0.3s ease,
+    background 0.3s ease;
+}
+
+
+/* Effet lumineux */
+
+.geoMini-btn::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+  left: -100%;
+
+  width: 50%;
+  height: 100%;
+
+  background: linear-gradient(
+    110deg,
+    transparent,
+    var(--info-bg),
+    transparent
+  );
+
+  transform: skewX(-25deg);
+
+  pointer-events: none;
+  z-index: -1;
+}
+
+
+/* =====================================================
+   ANIMATIONS
+   ===================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* Apparition du bouton */
+
+  .geoMini-btn {
+    animation:
+      geoMiniAppear 0.55s ease-out;
+  }
+
+
+  /* Icône flottante */
+
+  .geoMini-icon svg {
+    animation:
+      geoMiniFloat 2.8s ease-in-out infinite;
+  }
+
+
+  /* Pulsation du point vert */
+
+  .geoMini-dot::before {
+    animation:
+      geoMiniPulse 1.8s ease-out infinite;
+  }
+
+
+  /* Survol du bouton */
+
+  .geoMini-btn:hover {
+    transform: translateY(-3px) scale(1.025);
+
+    border-color: var(--navy);
+
+    box-shadow:
+      0 10px 25px
+      color-mix(
+        in srgb,
+        var(--navy) 18%,
+        transparent
+      );
+  }
+
+
+  /* Reflet lumineux */
+
+  .geoMini-btn:hover::before {
+    animation:
+      geoMiniShine 0.8s ease;
+  }
+
+
+  /* Rotation de la flèche */
+
+  .geoMini-btn:hover .geoMini-arrow {
+    transform: rotate(12deg) scale(1.12);
+    background: var(--orange);
+  }
+
+
+  /* Effet de clic */
+
+  .geoMini-btn:active {
+    transform: scale(0.96);
+  }
+
+
+  /* Apparition */
+
+  @keyframes geoMiniAppear {
+
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+  }
+
+
+  /* Flottement de la localisation */
+
+  @keyframes geoMiniFloat {
+
+    0%, 100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(-3px);
+    }
+
+  }
+
+
+  /* Pulsation lumineuse */
+
+  @keyframes geoMiniPulse {
+
+    0% {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+
+    100% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+
+  }
+
+
+  /* Reflet lumineux */
+
+  @keyframes geoMiniShine {
+
+    from {
+      left: -100%;
+    }
+
+    to {
+      left: 150%;
+    }
+
+  }
+
+}
+
+
+/* Accessibilité */
+
+.geoMini-btn:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 4px;
+}
+
+
+/* Version mobile */
+
+@media (max-width: 600px) {
+
+  .geoMini-container {
+    justify-content: center;
+  }
+
+  .geoMini-btn {
+    gap: 7px;
+    padding: 7px 10px 7px 7px;
+  }
+
+  .geoMini-title {
+    font-size: 14px;
+  }
+
+  .geoMini-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .geoMini-count {
+    padding: 4px 7px;
+  }
+
+}
+
+
+@media (max-width: 380px) {
+
+  .geoMini-arrow {
+    display: none;
+  }
+
+}
+
+
+
+
+
+
+
+/* Mots-clés interactifs IA */
+
+.iaMotCle {
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 7px;
+
+  padding: 9px 17px;
+
+  background: rgba(255, 255, 255, 0.10);
+
+  border: 1px solid rgba(255, 255, 255, 0.25);
+
+  border-radius: 30px;
+
+  color: white;
+
+  font-size: 14px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease,
+    box-shadow 0.25s ease,
+    color 0.25s ease;
+
+  animation: iaMotApparition 0.5s ease backwards;
+
+}
+
+.iaMotCle:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.iaMotCle:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.iaMotCle:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.iaMotCle:hover {
+
+  background: #a8f1db;
+
+  color: #102649;
+
+  transform:
+    translateY(-4px)
+    scale(1.06);
+
+  box-shadow:
+    0 8px 20px rgba(168, 241, 219, 0.35);
+
+}
+
+.iaMotCle:active {
+
+  transform: scale(0.93);
+
+}
+
+.iaMotCle:focus-visible {
+
+  outline: 3px solid #a8f1db;
+
+  outline-offset: 4px;
+
+}
+
+@keyframes iaMotApparition {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+      translateY(10px)
+      scale(0.8);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform:
+      translateY(0)
+      scale(1);
+
+  }
+
+}
+
+/* Couleur de sélection du texte */
+
+#admin-description::selection,
+#admin-titre::selection {
+
+  background: #a8f1db;
+
+  color: #102649;
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .iaMotCle {
+
+    animation: none;
+    transition: none;
+
+  }
+
+}

@@ -1,0 +1,1534 @@
+/* =========================================
+   TABLEAU DE PILOTAGE DES CAMPAGNES
+========================================= */
+
+.modal:has(.mpVue) {
+
+  background: #f5f7fb;
+
+  padding: 24px;
+
+  box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   TITRE DE LA FENÊTRE
+========================================= */
+
+.mpTitre {
+
+  display: block;
+
+  color: #132946;
+
+  overflow-wrap: anywhere;
+
+  line-height: 1.25;
+
+}
+
+.mpTitre small {
+
+  display: block;
+
+  text-transform: uppercase;
+
+  letter-spacing: 2px;
+
+  color: #087565;
+
+  font-size: 11px;
+
+  font-weight: 700;
+
+  margin-bottom: 5px;
+
+}
+
+
+/* =========================================
+   CONTENEUR PRINCIPAL
+========================================= */
+
+.mpVue {
+
+  display: grid;
+
+  gap: 14px;
+
+  color: #152c48;
+
+  font-size: 14px;
+
+  line-height: 1.4;
+
+  container-type: inline-size;
+
+}
+
+.mpVue * {
+
+  box-sizing: border-box;
+
+  min-width: 0;
+
+}
+
+
+/* =========================================
+   ACTUALISATION EN DIRECT
+========================================= */
+
+.mpLive {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  color: #087565;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+}
+
+.mpLive svg {
+
+  animation: mpPulse 2s ease-in-out infinite;
+
+}
+
+
+/* =========================================
+   ORGANISATION DES CARTES
+========================================= */
+
+.mpHero,
+.mpRow,
+.mpBottom {
+
+  display: grid;
+
+  gap: 14px;
+
+}
+
+
+/* =========================================
+   CARTE FINANCIÈRE PRINCIPALE
+========================================= */
+
+.mpHero {
+
+  grid-template-columns: 1fr 1fr;
+
+  align-items: center;
+
+  gap: 6%;
+
+  border-radius: 21px;
+
+  padding: 22px 28px;
+
+  position: relative;
+
+  overflow: hidden;
+
+  background:
+
+    radial-gradient(
+      circle at 48% 180%,
+      transparent 40%,
+      #ffffff40 40% 42%,
+      transparent 42% 48%,
+      #ffffff38 48% 50%,
+      transparent 50%
+    ),
+
+    linear-gradient(
+      120deg,
+      #b1f2da,
+      #dcf7f0
+    );
+
+  box-shadow:
+
+    inset 0 2px 2px white,
+
+    0 4px 0 #bce5db;
+
+  animation: mpRise 0.55s ease-out;
+
+  transition:
+
+    transform 0.3s ease,
+
+    box-shadow 0.3s ease;
+
+}
+
+
+/* Effet lumineux */
+
+.mpHero::before {
+
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+
+  left: -120%;
+
+  width: 70%;
+
+  height: 100%;
+
+  pointer-events: none;
+
+  background:
+
+    linear-gradient(
+      115deg,
+      transparent,
+      rgba(255, 255, 255, 0.35),
+      transparent
+    );
+
+  transform: skewX(-20deg);
+
+  animation: mpShine 6s ease-in-out infinite;
+
+}
+
+.mpHero > div {
+
+  position: relative;
+
+  z-index: 1;
+
+}
+
+
+/* =========================================
+   MONTANT COLLECTÉ
+========================================= */
+
+.mpHero strong,
+.mpRow strong {
+
+  display: block;
+
+  font-size: clamp(24px, 5cqw, 40px);
+
+  letter-spacing: -1px;
+
+  overflow-wrap: anywhere;
+
+}
+
+.mpHero strong {
+
+  font-weight: 800;
+
+  color: #113451;
+
+  animation: mpAmount 0.8s ease-out;
+
+}
+
+.mpHero > div:first-child > span {
+
+  font-size: 14px;
+
+  font-weight: 600;
+
+  color: #24516a;
+
+}
+
+.mpHero > div:first-child > b {
+
+  color: #075d50;
+
+  font-size: 14px;
+
+}
+
+
+/* =========================================
+   BARRE DE PROGRESSION
+========================================= */
+
+.mpBar {
+
+  background: #133e4720;
+
+  border-radius: 10px;
+
+  height: 9px;
+
+  margin: 7px 0;
+
+  overflow: hidden;
+
+  position: relative;
+
+}
+
+.mpBar i {
+
+  display: block;
+
+  background:
+
+    linear-gradient(
+      90deg,
+      #087565,
+      #18a58a
+    );
+
+  height: 100%;
+
+  border-radius: inherit;
+
+  transform-origin: left;
+
+  animation: mpGrow 1.2s ease-out;
+
+  transition: width 0.6s ease;
+
+  position: relative;
+
+  overflow: hidden;
+
+}
+
+.mpBar i::after {
+
+  content: "";
+
+  position: absolute;
+
+  inset: 0;
+
+  background:
+
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.5),
+      transparent
+    );
+
+  animation: mpProgressLight 3s infinite;
+
+}
+
+
+/* =========================================
+   OBJECTIF ET MONTANT RESTANT
+========================================= */
+
+.mpStats {
+
+  display: grid;
+
+  gap: 8px;
+
+}
+
+.mpStats span {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  flex-wrap: wrap;
+
+  background: #ffffff90;
+
+  border: 1px solid #ffffff80;
+
+  border-radius: 12px;
+
+  padding: 12px;
+
+  transition:
+
+    transform 0.25s ease,
+
+    background 0.25s ease;
+
+}
+
+.mpStats span:hover {
+
+  background: #ffffffd9;
+
+  transform: translateX(4px);
+
+}
+
+.mpStats b {
+
+  margin-left: auto;
+
+  font-size: 16px;
+
+  color: #132946;
+
+}
+
+.mpStats svg,
+.mpRow svg {
+
+  width: 18px;
+
+  height: 18px;
+
+  vertical-align: middle;
+
+  color: #087565;
+
+}
+
+
+/* =========================================
+   CARTES STATISTIQUES
+========================================= */
+
+.mpRow {
+
+  grid-template-columns: repeat(3, 1fr);
+
+  margin-top: 4px;
+
+  perspective: 1000px;
+
+}
+
+.mpRow > div,
+.mpQR {
+
+  background: white;
+
+  border: 1px solid #dce4ed;
+
+  border-radius: 18px;
+
+  padding: 16px;
+
+  box-shadow:
+
+    0 6px 16px #142e4b08;
+
+  animation: mpRise 0.5s backwards;
+
+  transition:
+
+    transform 0.25s ease,
+
+    box-shadow 0.25s ease;
+
+}
+
+.mpRow > div {
+
+  position: relative;
+
+  overflow: hidden;
+
+  transform-style: preserve-3d;
+
+}
+
+.mpRow > div:nth-child(1) {
+
+  animation-delay: 0.05s;
+
+}
+
+.mpRow > div:nth-child(2) {
+
+  animation-delay: 0.12s;
+
+}
+
+.mpRow > div:nth-child(3) {
+
+  animation-delay: 0.2s;
+
+}
+
+
+/* =========================================
+   CARTE D'URGENCE
+========================================= */
+
+.mpRow > div:last-child {
+
+  background: #fff2e8;
+
+  border-color: #ffddc5;
+
+}
+
+.mpRow > div:last-child svg {
+
+  color: #bf4821;
+
+  animation: mpPulse 2s ease-in-out infinite;
+
+}
+
+.mpRow strong {
+
+  font-size: 24px;
+
+  margin: 4px 0;
+
+  font-weight: 800;
+
+  color: #152c48;
+
+}
+
+.mpRow small {
+
+  color: #495c74;
+
+  font-size: 13px;
+
+}
+
+
+/* =========================================
+   ÉTAT DE LA CAMPAGNE
+========================================= */
+
+.mpEtat {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 20px;
+
+  background: #e6f8f0;
+
+  border: 1px solid #c3ecdc;
+
+  border-radius: 16px;
+
+  color: #087565;
+
+  font-size: 16px;
+
+  font-weight: 700;
+
+  animation: mpRise 0.5s ease-out;
+
+}
+
+
+/* =========================================
+   PARTIE INFÉRIEURE IA ET QR CODE
+========================================= */
+
+.mpBottom {
+
+  align-items: stretch;
+
+}
+
+.mpBottom:has(.mpQR) {
+
+  grid-template-columns: 1fr 194px;
+
+}
+
+
+/* =========================================
+   QR CODE INTERACTIF
+========================================= */
+
+.mpQR {
+
+  display: grid;
+
+  place-items: center;
+
+  align-content: center;
+
+  text-decoration: none;
+
+  padding: 8px;
+
+  position: relative;
+
+  overflow: hidden;
+
+  cursor: pointer;
+
+  animation-delay: 0.3s;
+
+}
+
+.mpQR > svg {
+
+  max-width: 100%;
+
+  height: auto;
+
+  transition: transform 0.3s ease;
+
+}
+
+.mpQR b {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 7px;
+
+  color: #087565;
+
+  font-size: 13px;
+
+  text-align: center;
+
+}
+
+.mpQR b svg {
+
+  transition: transform 0.3s ease;
+
+}
+
+.mpQR:hover b svg {
+
+  transform: translate(3px, -3px);
+
+}
+
+.mpQR:hover > svg {
+
+  transform: scale(1.04);
+
+}
+
+.mpQR:focus-visible {
+
+  outline: 3px solid #087565;
+
+  outline-offset: 3px;
+
+}
+
+
+/* =========================================
+   PERSONNALISATION DU COMPOSANT IA
+========================================= */
+
+.mpVue .mcScore {
+
+  border-radius: 19px;
+
+  background:
+
+    radial-gradient(
+      circle at 15% 0%,
+      #274f76,
+      transparent 60%
+    ),
+
+    #112944;
+
+  padding: 18px;
+
+  gap: 16px;
+
+}
+
+.mpVue .mcDial {
+
+  width: clamp(145px, 30cqw, 178px);
+
+}
+
+.mpVue .mcControls {
+
+  flex-basis: 250px;
+
+  gap: 7px;
+
+}
+
+.mpVue .mcScore h3 {
+
+  font-size: 20px;
+
+  color: white;
+
+}
+
+.mpVue .mcActions button {
+
+  background: #aff1da;
+
+  color: #112944;
+
+}
+
+.mpVue .mcActions button:hover:enabled {
+
+  background: #d0ffef;
+
+  box-shadow:
+
+    0 8px 20px rgba(175, 241, 218, 0.25);
+
+}
+
+
+/* =========================================
+   EFFETS 3D AU SURVOL
+========================================= */
+
+@media (hover: hover) {
+
+  .mpRow > div:hover,
+  .mpQR:hover {
+
+    transform:
+
+      perspective(700px)
+
+      rotateX(4deg)
+
+      translateY(-4px);
+
+    box-shadow:
+
+      0 14px 25px rgba(20, 46, 75, 0.12);
+
+  }
+
+  .mpHero:hover {
+
+    transform: translateY(-2px);
+
+    box-shadow:
+
+      inset 0 2px 2px white,
+
+      0 6px 0 #bce5db,
+
+      0 15px 30px rgba(8, 117, 101, 0.10);
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION DE LA PROGRESSION
+========================================= */
+
+@keyframes mpGrow {
+
+  from {
+
+    transform: scaleX(0);
+
+  }
+
+  to {
+
+    transform: scaleX(1);
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION D'APPARITION
+========================================= */
+
+@keyframes mpRise {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateY(15px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateY(0);
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION DU MONTANT
+========================================= */
+
+@keyframes mpAmount {
+
+  from {
+
+    opacity: 0;
+
+    transform: scale(0.85);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: scale(1);
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION DE PULSATION
+========================================= */
+
+@keyframes mpPulse {
+
+  0%,
+  100% {
+
+    opacity: 1;
+
+    transform: scale(1);
+
+  }
+
+  50% {
+
+    opacity: 0.65;
+
+    transform: scale(1.15);
+
+  }
+
+}
+
+
+/* =========================================
+   REFLET LUMINEUX DE LA CARTE
+========================================= */
+
+@keyframes mpShine {
+
+  0% {
+
+    left: -120%;
+
+  }
+
+  35% {
+
+    left: 140%;
+
+  }
+
+  100% {
+
+    left: 140%;
+
+  }
+
+}
+
+
+/* =========================================
+   LUMIÈRE DE LA BARRE DE PROGRESSION
+========================================= */
+
+@keyframes mpProgressLight {
+
+  from {
+
+    transform: translateX(-100%);
+
+  }
+
+  to {
+
+    transform: translateX(100%);
+
+  }
+
+}
+
+
+/* =========================================
+   RESPONSIVE TABLETTE ET MOBILE
+========================================= */
+
+@container (max-width: 690px) {
+
+  .mpBottom:has(.mpQR),
+  .mpHero,
+  .mpRow {
+
+    grid-template-columns: 1fr;
+
+    gap: 10px;
+
+  }
+
+  .mpHero {
+
+    padding: 16px;
+
+  }
+
+  .mpRow > div {
+
+    padding: 12px;
+
+  }
+
+  .mpRow strong {
+
+    font-size: 19px;
+
+  }
+
+  .mpStats span {
+
+    padding: 8px;
+
+  }
+
+  .mpQR {
+
+    padding: 16px;
+
+  }
+
+}
+
+@media (max-width: 480px) {
+
+  .modal:has(.mpVue) {
+
+    padding: 14px;
+
+  }
+
+  .mpTitre {
+
+    font-size: 19px;
+
+  }
+
+  .mpTitre small {
+
+    font-size: 10px;
+
+    letter-spacing: 1px;
+
+  }
+
+  .mpVue {
+
+    gap: 10px;
+
+  }
+
+  .mpHero strong {
+
+    font-size: 27px;
+
+  }
+
+  .mpStats b {
+
+    font-size: 14px;
+
+  }
+
+}
+
+
+/* =========================================
+   ACCESSIBILITÉ
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .mpVue *,
+  .mpVue *::before,
+  .mpVue *::after {
+
+    transition: none !important;
+
+    animation: none !important;
+
+    transform: none !important;
+
+  }
+
+}
+
+
+
+/* =========================================
+   OUVERTURE CINÉMATIQUE DU PILOTAGE
+========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* Animation du fond */
+
+  .modal-back:has(.mpVue) {
+
+    perspective: 1400px;
+
+    animation: mpBackdrop 0.45s ease-out both;
+
+  }
+
+  /* Ouverture de la fenêtre en 3D */
+
+  .modal-back:has(.mpVue) .modal {
+
+    transform-origin: center center;
+
+    animation:
+
+      mpOpen3D 0.75s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      both;
+
+  }
+
+  /* Apparition du titre */
+
+  .mpTitre {
+
+    animation:
+
+      mpTitleEnter 0.65s
+      ease-out
+      0.15s
+      both;
+
+  }
+
+  /* Indicateur de connexion */
+
+  .mpLive {
+
+    animation:
+
+      mpFadeLeft 0.6s
+      ease-out
+      0.25s
+      both;
+
+  }
+
+  /* Carte financière */
+
+  .mpHero {
+
+    animation:
+
+      mpCard3D 0.8s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      0.3s
+      backwards;
+
+  }
+
+  /* Montant collecté */
+
+  .mpHero strong {
+
+    animation:
+
+      mpNumberEnter 0.8s
+      ease-out
+      0.45s
+      both;
+
+  }
+
+  /* Progression financière */
+
+  .mpBar i {
+
+    animation:
+
+      mpGrow 1.5s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      0.6s
+      both;
+
+  }
+
+  /* Objectif financier */
+
+  .mpStats span:nth-child(1) {
+
+    animation:
+
+      mpFadeRight 0.65s
+      ease-out
+      0.5s
+      backwards;
+
+  }
+
+  /* Montant restant */
+
+  .mpStats span:nth-child(2) {
+
+    animation:
+
+      mpFadeRight 0.65s
+      ease-out
+      0.65s
+      backwards;
+
+  }
+
+  /* Première carte statistique */
+
+  .mpRow > div:nth-child(1) {
+
+    animation:
+
+      mpCard3D 0.7s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      0.55s
+      backwards;
+
+  }
+
+  /* Deuxième carte statistique */
+
+  .mpRow > div:nth-child(2) {
+
+    animation:
+
+      mpCard3D 0.7s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      0.7s
+      backwards;
+
+  }
+
+  /* Troisième carte statistique */
+
+  .mpRow > div:nth-child(3) {
+
+    animation:
+
+      mpCard3D 0.7s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      0.85s
+      backwards;
+
+  }
+
+  /* Apparition de la partie IA */
+
+  .mpVue .mcScore {
+
+    animation:
+
+      mpAIEnter 0.85s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      0.85s
+      backwards;
+
+  }
+
+  /* Apparition de la jauge */
+
+  .mpVue .mcDial {
+
+    animation:
+
+      mpDialEnter 0.95s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      1s
+      backwards;
+
+  }
+
+  /* Apparition du QR code */
+
+  .mpVue .mpQR {
+
+    animation:
+
+      mpQrEnter 0.8s
+      cubic-bezier(0.16, 1, 0.3, 1)
+      1s
+      backwards;
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION DU FOND FLOUTÉ
+========================================= */
+
+@keyframes mpBackdrop {
+
+  from {
+
+    background-color: rgba(15, 23, 42, 0);
+
+    backdrop-filter: blur(0px);
+
+  }
+
+  to {
+
+    background-color: rgba(15, 23, 42, 0.45);
+
+    backdrop-filter: blur(7px);
+
+  }
+
+}
+
+
+/* =========================================
+   OUVERTURE 3D DE LA FENÊTRE
+========================================= */
+
+@keyframes mpOpen3D {
+
+  0% {
+
+    opacity: 0;
+
+    transform:
+
+      translateY(65px)
+
+      translateZ(-180px)
+
+      rotateX(15deg)
+
+      scale(0.85);
+
+  }
+
+  65% {
+
+    opacity: 1;
+
+    transform:
+
+      translateY(-5px)
+
+      translateZ(0)
+
+      rotateX(-2deg)
+
+      scale(1.015);
+
+  }
+
+  100% {
+
+    opacity: 1;
+
+    transform: none;
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION DU TITRE
+========================================= */
+
+@keyframes mpTitleEnter {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateY(-18px);
+
+    filter: blur(5px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateY(0);
+
+    filter: blur(0);
+
+  }
+
+}
+
+
+/* =========================================
+   APPARITION DES CARTES 3D
+========================================= */
+
+@keyframes mpCard3D {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+
+      perspective(900px)
+
+      rotateX(18deg)
+
+      translateY(35px)
+
+      scale(0.93);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: none;
+
+  }
+
+}
+
+
+/* =========================================
+   APPARITION DEPUIS LA GAUCHE
+========================================= */
+
+@keyframes mpFadeLeft {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateX(-25px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateX(0);
+
+  }
+
+}
+
+
+/* =========================================
+   APPARITION DEPUIS LA DROITE
+========================================= */
+
+@keyframes mpFadeRight {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateX(28px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateX(0);
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATION DU MONTANT
+========================================= */
+
+@keyframes mpNumberEnter {
+
+  0% {
+
+    opacity: 0;
+
+    transform: scale(0.75);
+
+    filter: blur(5px);
+
+  }
+
+  70% {
+
+    opacity: 1;
+
+    transform: scale(1.04);
+
+    filter: blur(0);
+
+  }
+
+  100% {
+
+    opacity: 1;
+
+    transform: scale(1);
+
+  }
+
+}
+
+
+/* =========================================
+   APPARITION DE L'INTELLIGENCE ARTIFICIELLE
+========================================= */
+
+@keyframes mpAIEnter {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+
+      perspective(1000px)
+
+      translateY(40px)
+
+      rotateX(12deg)
+
+      scale(0.94);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: none;
+
+  }
+
+}
+
+
+/* =========================================
+   APPARITION DE LA JAUGE
+========================================= */
+
+@keyframes mpDialEnter {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+
+      perspective(800px)
+
+      rotateY(-50deg)
+
+      scale(0.65);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: none;
+
+  }
+
+}
+
+
+/* =========================================
+   APPARITION DU QR CODE
+========================================= */
+
+@keyframes mpQrEnter {
+
+  0% {
+
+    opacity: 0;
+
+    transform:
+
+      perspective(800px)
+
+      rotateY(35deg)
+
+      scale(0.7);
+
+  }
+
+  70% {
+
+    opacity: 1;
+
+    transform:
+
+      rotateY(-3deg)
+
+      scale(1.03);
+
+  }
+
+  100% {
+
+    opacity: 1;
+
+    transform: none;
+
+  }
+
+}

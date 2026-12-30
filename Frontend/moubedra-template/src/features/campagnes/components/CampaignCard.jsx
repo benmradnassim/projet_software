@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BadgeCheck, Heart, ImagePlus, MapPin, Package } from 'lucide-react';
-import { Button, ProgressBar } from '../../../design/components';
+import {
+  Button,
+  ProgressBar,
+  Badge,
+} from '../../../design/components';
 import { formatNumber, percent } from '../../../lib/format';
 import '../campagnes.css';
-
+import { analyse } from '../analyse';
 /** Pourcentage financé (plafonné à l'affichage de la barre, pas du texte). */
 export const pctCampagne = (c) => percent(c.montant_collecte, c.objectif_montant);
 export const isTerminee = (c) => c.statut === 'cloturee';
@@ -26,6 +30,7 @@ function calculerJoursRestants(dateFin) {
  * `preview` : aperçu statique (assistant de création, revue admin) sans liens ni actions.
  */
 export default function CampaignCard({ campagne: c, favori, onFavori, materiel, preview, index = 0 }) {
+  const urgence = analyse(c);
   const navigate = useNavigate();
   const [pop, setPop] = useState(0);
   const p = pctCampagne(c);
@@ -50,6 +55,16 @@ export default function CampaignCard({ campagne: c, favori, onFavori, materiel, 
             className={`fv${pop ? ' pop' : ''}`}
             aria-pressed={!!favori}
             aria-label={favori ? `Retirer « ${c.titre} » des favoris` : `Enregistrer « ${c.titre} »`}
+
+            
+
+
+
+
+
+
+
+
             onClick={() => {
               setPop((x) => x + 1);
               onFavori();
@@ -57,7 +72,39 @@ export default function CampaignCard({ campagne: c, favori, onFavori, materiel, 
           >
             <Heart size={18} aria-hidden="true" />
           </button>
+          
         )}
+        {urgence.actif &&
+  urgence.manque > 0 &&
+  urgence.score >= 70 && (
+
+    <div style={{ marginTop: 8, marginBottom: 8 }}>
+
+      <Badge tone="wait">
+        {urgence.score >= 85
+          ? 'Urgence critique'
+          : 'Priorité élevée'}
+
+        {' · '}
+
+        {urgence.score}/100
+      </Badge>
+
+    </div>
+
+)}
+
+
+
+
+
+
+
+
+
+
+
+
         {done && <span className="done">✓ Objectif atteint</span>}
       </div>
       <div className="bd">

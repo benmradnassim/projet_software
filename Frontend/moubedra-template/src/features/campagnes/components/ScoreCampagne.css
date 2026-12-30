@@ -1,0 +1,320 @@
+/* ========================================
+   CARTE DE PRÉDICTION MACHINE LEARNING
+======================================== */
+
+.mcScore {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+
+  gap: 20px;
+  padding: clamp(14px, 3vw, 26px);
+
+  text-align: left;
+  color: white;
+
+  border-radius: 24px;
+
+  background:
+    radial-gradient(
+      ellipse at 18% 45%,
+      #255598,
+      transparent 52%
+    ),
+    linear-gradient(
+      125deg,
+      #0b1b3c,
+      #152e60
+    );
+
+  box-shadow:
+    inset 0 1px 1px #ffffff50,
+    0 12px 26px #0d27551f;
+
+  animation: mcEnter 0.45s ease-out;
+}
+
+
+/* ========================================
+   JAUGE 3D
+======================================== */
+
+.mcDial {
+  width: clamp(148px, 34cqw, 208px);
+  perspective: 650px;
+}
+
+.mcFace {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+
+  background:
+    linear-gradient(
+      145deg,
+      #375d99,
+      #0b2045 60%
+    );
+
+  box-shadow:
+    inset 1px 2px 3px #ffffff50,
+    0 5px #091d41,
+    0 18px 26px #04153799;
+
+  transform:
+    var(--inclinaison, rotateX(5deg));
+
+  transform-style: preserve-3d;
+
+  transition: transform 0.22s ease-out;
+}
+
+.mcFace svg {
+  width: 100%;
+  display: block;
+  transform: translateZ(8px);
+}
+
+
+/* ========================================
+   PROGRESSION LUMINEUSE
+======================================== */
+
+.mcArc {
+  filter:
+    drop-shadow(
+      0 0 4px #ff925975
+    );
+
+  animation:
+    mcFill 1.15s
+    cubic-bezier(0.18, 0.8, 0.25, 1);
+}
+
+
+/* ========================================
+   POURCENTAGE CENTRAL
+======================================== */
+
+.mcFace div {
+  position: absolute;
+  inset: 0;
+
+  display: grid;
+  place-content: center;
+
+  text-align: center;
+
+  transform: translateZ(20px);
+}
+
+.mcFace strong {
+  font-size: clamp(23px, 5cqw, 34px);
+  color: white;
+  letter-spacing: -1px;
+}
+
+.mcFace span {
+  font-size: 12px;
+  color: #c5dbff;
+}
+
+
+/* ========================================
+   INFORMATIONS IA
+======================================== */
+
+.mcControls {
+  display: grid;
+  gap: 10px;
+
+  flex: 1 1 275px;
+  min-width: 0;
+}
+
+.mcTag,
+.mcActions,
+.mcActions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcTag {
+  color: #ffca99;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+.mcScore h3 {
+  margin: 0 0 3px;
+
+  font-size: clamp(19px, 4cqw, 24px);
+  line-height: 1.18;
+
+  color: white;
+}
+
+.mcScore label {
+  font-size: 14px;
+  color: #e1ecff;
+}
+
+
+/* ========================================
+   CHAMP ET BOUTON
+======================================== */
+
+.mcActions {
+  flex-wrap: wrap;
+}
+
+.mcActions input,
+.mcActions button {
+  box-sizing: border-box;
+
+  border-radius: 13px;
+  height: 44px;
+
+  font: inherit;
+  padding: 0 12px;
+}
+
+.mcActions input {
+  flex: 1 1 90px;
+
+  min-width: 0;
+  width: 100%;
+
+  background: #ffffff12;
+  border: 1px solid #ffffff60;
+
+  color: white;
+  font-size: 16px;
+}
+
+.mcActions input::placeholder {
+  color: #cedcf6;
+}
+
+.mcActions button {
+  flex: 1 1 130px;
+
+  justify-content: center;
+
+  background: #ffad87;
+  color: #112448;
+
+  font-size: 15px;
+  font-weight: 750;
+
+  border: 0;
+  cursor: pointer;
+
+  transition:
+    transform 0.2s,
+    background 0.2s;
+}
+
+.mcActions button:hover:enabled {
+  transform: translateY(-2px);
+  background: #ffcbab;
+}
+
+.mcActions button:disabled {
+  cursor: wait;
+  opacity: 0.8;
+}
+
+.mcActions :focus-visible {
+  outline: 3px solid #a8e5ff;
+  outline-offset: 2px;
+}
+
+
+/* ========================================
+   INFORMATIONS ET ERREURS
+======================================== */
+
+.mcScore small {
+  color: #c2d6f8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mcScore [role="alert"] {
+  color: #ffd3b3;
+  font-size: 14px;
+}
+
+
+/* ========================================
+   ANIMATION DE CHARGEMENT
+======================================== */
+
+.mcSpin {
+  animation: mcSpin 0.9s linear infinite;
+}
+
+@keyframes mcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* ========================================
+   ANIMATION DE LA JAUGE
+======================================== */
+
+@keyframes mcFill {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+
+/* ========================================
+   ANIMATION D'APPARITION
+======================================== */
+
+@keyframes mcEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+/* ========================================
+   ACCESSIBILITÉ
+======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .mcScore,
+  .mcScore * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .mcFace,
+  .mcFace svg,
+  .mcFace div,
+  .mcActions button:hover:enabled {
+    transform: none !important;
+  }
+}

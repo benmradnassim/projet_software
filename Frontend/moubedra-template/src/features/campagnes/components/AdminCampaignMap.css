@@ -1,0 +1,1241 @@
+/* =========================================
+   ATLAS ADMINISTRATEUR
+========================================= */
+
+.mvAtlas {
+
+  container-type: inline-size;
+
+  color: #193456;
+
+}
+
+.azPanel {
+
+  background: white;
+
+  border-radius: 24px;
+
+  padding: 22px;
+
+  box-shadow:
+    0 12px 40px #1532540a;
+
+}
+
+
+/* =========================================
+   EN-TÊTE INTERACTIF
+========================================= */
+
+.mvAtlas .mvEntree {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 16px;
+
+  width: 100%;
+
+  text-align: left;
+
+  color: #193456;
+
+  font-size: 23px;
+
+  font-weight: 800;
+
+  letter-spacing: -0.6px;
+
+  cursor: pointer;
+
+  border: none;
+
+  background: transparent;
+
+}
+
+.mvEntree svg:first-child {
+
+  background: #ffebe3;
+
+  color: #cc4227;
+
+  border-radius: 15px;
+
+  padding: 11px;
+
+  width: 48px;
+
+  height: 48px;
+
+  flex: none;
+
+}
+
+.mvEntree svg:last-child {
+
+  margin-left: auto;
+
+  transition: transform 0.25s;
+
+}
+
+.mvEntree[aria-expanded="true"] svg:last-child {
+
+  transform: rotate(180deg);
+
+}
+
+.mvAtlas small {
+
+  display: block;
+
+  font-size: 13px;
+
+  font-weight: 500;
+
+  color: #526783;
+
+  line-height: 1.5;
+
+}
+
+.azPanel .mvEntree small {
+
+  letter-spacing: 0;
+
+  margin-top: 4px;
+
+}
+
+
+/* =========================================
+   FILTRES
+========================================= */
+
+.mvAtlas .campaign-dashboard-filters {
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 2fr)
+    repeat(2, minmax(0, 1fr))
+    auto;
+
+  align-items: end;
+
+  gap: 12px;
+
+  margin: 20px 0;
+
+}
+
+.mvAtlas .campaign-dashboard-filters select {
+
+  width: 100%;
+
+}
+
+
+/* =========================================
+   BARRE CHRONOLOGIQUE
+========================================= */
+
+.mvAtlas .mvTemps,
+.mvAtlas .mvLigne {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  flex-wrap: wrap;
+
+  font-weight: 700;
+
+}
+
+.mvAtlas .mvTemps {
+
+  padding: 12px 16px;
+
+  background: #f5f7fb;
+
+  border-radius: 14px;
+
+  margin-bottom: 18px;
+
+}
+
+.mvTemps label {
+
+  flex: 1 1 210px;
+
+  font-size: 12px;
+
+}
+
+.mvTemps input[type="range"] {
+
+  cursor: pointer;
+
+}
+
+
+/* =========================================
+   ORGANISATION DE LA CARTE
+========================================= */
+
+.azPanel .campaign-map-layout {
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 0.88fr)
+    minmax(0, 1.12fr);
+
+  gap: 24px;
+
+}
+
+
+/* =========================================
+   FOND GÉOGRAPHIQUE
+========================================= */
+
+.azPanel.mvAtlas.campaign-map-panel
+.campaign-dashboard-map {
+
+  position: relative;
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  display: grid;
+
+  align-content: space-between;
+
+  border-radius: 20px;
+
+  background:
+
+    radial-gradient(
+      #3a84993b 1px,
+      transparent 1px
+    )
+    0 0 / 16px 16px,
+
+    linear-gradient(
+      145deg,
+      #effaf9,
+      #bce3ed
+    );
+
+  border: 1px solid #cde5eb;
+
+  padding: 18px;
+
+}
+
+.azPanel .campaign-dashboard-map-caption {
+
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  flex-wrap: wrap;
+
+}
+
+.azPanel .campaign-dashboard-map :is(
+  small,
+  .campaign-dashboard-map-caption,
+  .campaign-dashboard-unmapped
+) {
+
+  color: #163e58;
+
+  font-weight: 700;
+
+}
+
+
+/* =========================================
+   CARTE DE TUNISIE EN RELIEF
+========================================= */
+
+.azPanel .campaign-dashboard-map
+.campaign-map-canvas {
+
+  position: relative;
+
+  width: min(100%, 230px);
+
+  aspect-ratio: 320 / 560;
+
+  margin: 0 auto;
+
+  background: transparent;
+
+  border: 0;
+
+}
+
+.azPanel .campaign-map-canvas > svg {
+
+  display: block;
+
+  width: 100%;
+
+  height: 100%;
+
+  overflow: visible;
+
+}
+
+.azPanel .campaign-map-canvas svg path {
+
+  fill: #fffaf0;
+
+  stroke: #297485;
+
+  stroke-width: 1.2;
+
+  filter:
+
+    drop-shadow(
+      0 5px 0 #71aeb5
+    )
+
+    drop-shadow(
+      0 10px 10px #185f7033
+    );
+
+}
+
+
+/* =========================================
+   CERCLES DYNAMIQUES
+========================================= */
+
+.azRings {
+
+  position: absolute;
+
+  inset: 0;
+
+  display: grid;
+
+  place-items: center;
+
+  z-index: -1;
+
+  pointer-events: none;
+
+}
+
+.azRings i {
+
+  position: absolute;
+
+  width: 75%;
+
+  aspect-ratio: 1;
+
+  border-radius: 50%;
+
+  border: 1px solid #ffffffaf;
+
+}
+
+.azRings i:nth-child(2) {
+
+  width: 99%;
+
+}
+
+.azRings i:nth-child(3) {
+
+  width: 123%;
+
+}
+
+
+/* =========================================
+   MARQUEURS INTERACTIFS
+========================================= */
+
+.azPanel .campaign-map-canvas
+.campaign-map-marker {
+
+  position: absolute;
+
+  transform: translate(-50%, -50%);
+
+  display: grid;
+
+  place-items: center;
+
+  min-width: 26px;
+
+  height: 26px;
+
+  padding: 0 4px;
+
+  background: #163963;
+
+  color: white;
+
+  border: 2px solid white;
+
+  border-radius: 50%;
+
+  cursor: pointer;
+
+  font-size: 13px;
+
+  font-weight: 700;
+
+  box-shadow:
+
+    0 4px 8px rgba(16, 41, 76, 0.25);
+
+  transition:
+
+    background 0.25s,
+
+    box-shadow 0.25s;
+
+}
+
+.azPanel .campaign-map-canvas
+.campaign-map-marker:hover {
+
+  background: #087565;
+
+  z-index: 4;
+
+  box-shadow:
+
+    0 0 0 6px #08756530;
+
+}
+
+.azPanel .campaign-map-canvas
+.campaign-map-marker[aria-pressed="true"] {
+
+  background: #d84928;
+
+  z-index: 3;
+
+  box-shadow:
+
+    0 0 0 7px #ff835657;
+
+}
+
+.azPanel .campaign-map-marker::before {
+
+  content: "";
+
+  position: absolute;
+
+  inset: -5px;
+
+  border-radius: 50%;
+
+  border: 2px solid #e95838;
+
+  opacity: 0;
+
+  pointer-events: none;
+
+}
+
+
+/* =========================================
+   INFOBULLES
+========================================= */
+
+.azPanel .campaign-map-marker
+.campaign-map-tooltip {
+
+  position: absolute;
+
+  bottom: calc(100% + 8px);
+
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  background: #17375f;
+
+  color: white;
+
+  padding: 6px 12px;
+
+  border-radius: 8px;
+
+  font-size: 12px;
+
+  white-space: nowrap;
+
+  opacity: 0;
+
+  visibility: hidden;
+
+  pointer-events: none;
+
+  transition: opacity 0.2s;
+
+}
+
+.azPanel .campaign-map-marker:hover
+.campaign-map-tooltip,
+
+.azPanel .campaign-map-marker:focus-visible
+.campaign-map-tooltip {
+
+  opacity: 1;
+
+  visibility: visible;
+
+}
+
+
+/* =========================================
+   PANNEAU DES STATISTIQUES
+========================================= */
+
+.mvSide {
+
+  display: grid;
+
+  align-content: start;
+
+  gap: 15px;
+
+  min-width: 0;
+
+}
+
+.mvLigne h3 {
+
+  color: #193456;
+
+  font-size: 22px;
+
+  font-weight: 800;
+
+  margin: 0;
+
+}
+
+.mvAtlas .mvLigne select {
+
+  width: auto;
+
+  max-width: 100%;
+
+  padding: 8px 14px;
+
+  background: white;
+
+  border: 1px solid #d7e3ee;
+
+  color: #17365b;
+
+  border-radius: 10px;
+
+  font-size: 14px;
+
+  cursor: pointer;
+
+}
+
+.mvLigne button {
+
+  color: #086855;
+
+  cursor: pointer;
+
+  font-weight: 700;
+
+  font-size: 14px;
+
+  border: none;
+
+  background: transparent;
+
+}
+
+
+/* =========================================
+   CARTES STATISTIQUES
+========================================= */
+
+.mvChiffres,
+.mvCompare {
+
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  gap: 8px;
+
+  font-size: 14px;
+
+  overflow-wrap: anywhere;
+
+}
+
+.azPanel .mvChiffres div {
+
+  background: #f1f4fc;
+
+  color: #203963;
+
+  font-weight: 600;
+
+  border-radius: 14px;
+
+  padding: 14px 12px;
+
+  transition:
+
+    transform 0.3s,
+
+    box-shadow 0.3s;
+
+}
+
+.azPanel .mvChiffres div:nth-child(2) {
+
+  background: #e3f8ef;
+
+  color: #07624e;
+
+}
+
+.azPanel .mvChiffres div:last-child {
+
+  background: #fff0e7;
+
+  color: #9c391e;
+
+}
+
+.azPanel .mvChiffres svg {
+
+  display: block;
+
+  margin-bottom: 8px;
+
+}
+
+.azPanel .mvChiffres b {
+
+  display: block;
+
+  font-size: clamp(
+    16px,
+    1.8cqw,
+    22px
+  );
+
+  margin-top: 6px;
+
+}
+
+
+/* =========================================
+   CLASSEMENT DES VILLES
+========================================= */
+
+.azPanel .mvListe {
+
+  max-height: none;
+
+}
+
+.mvListe button {
+
+  display: grid;
+
+  grid-template-columns: 1fr auto;
+
+  text-align: left;
+
+  gap: 8px;
+
+  padding: 10px;
+
+  width: 100%;
+
+  cursor: pointer;
+
+  color: inherit;
+
+  font-size: 14px;
+
+  background: transparent;
+
+  border: none;
+
+  border-radius: 12px;
+
+  transition:
+
+    background 0.25s,
+
+    transform 0.25s;
+
+}
+
+.mvListe button:hover {
+
+  background: #effaf6;
+
+}
+
+.azPanel .mvListe em {
+
+  font-style: normal;
+
+  font-size: 12px;
+
+  margin-right: 12px;
+
+  color: #526884;
+
+}
+
+
+/* =========================================
+   BARRES DE PROGRESSION
+========================================= */
+
+.mvListe i {
+
+  display: block;
+
+  grid-column: 1 / -1;
+
+  background: #e7edf3;
+
+  height: 6px;
+
+  border-radius: 9px;
+
+  overflow: hidden;
+
+}
+
+.azPanel .mvListe i i {
+
+  background:
+
+    linear-gradient(
+      90deg,
+      #23487c,
+      #548fbb
+    );
+
+  transform-origin: left;
+
+  transition: width 0.45s;
+
+}
+
+.azPanel .mvListe
+button[aria-pressed="true"] i i {
+
+  background: #e45632;
+
+}
+
+.azPanel .mvListe
+button[aria-pressed="true"] {
+
+  background: #fff5ee;
+
+}
+
+
+/* =========================================
+   TABLEAU DE COMPARAISON
+========================================= */
+
+.mvValeurs {
+
+  display: contents;
+
+}
+
+.mvCompare strong,
+.mvCompare span {
+
+  padding: 8px 0;
+
+  border-bottom: 1px solid #e5ebf2;
+
+}
+
+.mvCompare > b {
+
+  color: #17375f;
+
+  padding: 8px 0;
+
+}
+
+.mvCompare p {
+
+  grid-column: 1 / -1;
+
+  background: #ddf6ee;
+
+  color: #07624e;
+
+  padding: 12px;
+
+  border-radius: 10px;
+
+  font-weight: 600;
+
+}
+
+
+/* =========================================
+   TABLEAU DES CAMPAGNES
+========================================= */
+
+.azSlide,
+.azTable {
+
+  min-width: 0;
+
+}
+
+.azTable {
+
+  margin: 22px 0;
+
+}
+
+.azTable h3 {
+
+  margin-bottom: 14px;
+
+  color: #17375f;
+
+  font-size: 22px;
+
+  font-weight: 800;
+
+}
+
+.azTable .azSlide {
+
+  overflow: auto;
+
+}
+
+.azTable .panel {
+
+  margin: 0;
+
+}
+
+.azTable tbody tr {
+
+  transition: background 0.25s;
+
+}
+
+.azTable tbody tr:hover {
+
+  background: #f5f9ff;
+
+}
+
+
+/* =========================================
+   PAGINATION
+========================================= */
+
+.azPages,
+.azPages > div,
+.azPages button {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 5px;
+
+}
+
+.azPages {
+
+  flex-wrap: wrap;
+
+  justify-content: space-between;
+
+  color: #455e76;
+
+  font-size: 13px;
+
+  gap: 8px;
+
+}
+
+.azPages button,
+.azPages select {
+
+  background: white;
+
+  color: #1b385e;
+
+  cursor: pointer;
+
+  border: 1px solid #d7e2ee;
+
+  border-radius: 10px;
+
+  width: auto;
+
+  height: 34px;
+
+  padding: 0 9px;
+
+  transition:
+
+    background 0.25s,
+
+    color 0.25s,
+
+    transform 0.25s;
+
+}
+
+.azPages button {
+
+  min-width: 32px;
+
+  justify-content: center;
+
+  font-weight: 700;
+
+}
+
+.azPages button:disabled {
+
+  opacity: 0.4;
+
+  cursor: default;
+
+}
+
+.azPages button[aria-current],
+.azPages button:enabled:hover {
+
+  background: #17375f;
+
+  color: white;
+
+}
+
+.azPages button:focus-visible {
+
+  outline: 3px solid #76b9df;
+
+  outline-offset: 3px;
+
+}
+
+.azTable .azPages {
+
+  margin-top: 14px;
+
+}
+
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@container (max-width: 850px) {
+
+  .azPanel .campaign-map-layout {
+
+    grid-template-columns: 1fr;
+
+  }
+
+  .mvAtlas .campaign-dashboard-filters {
+
+    grid-template-columns: 1fr;
+
+  }
+
+  .mvAtlas .campaign-dashboard-filters > div {
+
+    grid-column: auto;
+
+  }
+
+  .azPanel .campaign-dashboard-map
+  .campaign-map-canvas {
+
+    width: 175px;
+
+  }
+
+}
+
+@container (max-width: 480px) {
+
+  .mvChiffres {
+
+    grid-template-columns: 1fr;
+
+  }
+
+  .mvChiffres div {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+  }
+
+  .azPanel .mvChiffres svg {
+
+    display: none;
+
+  }
+
+  .azPanel .mvEntree {
+
+    font-size: 18px;
+
+  }
+
+  .mvCompare {
+
+    font-size: 12px;
+
+  }
+
+}
+
+
+/* =========================================
+   ANIMATIONS PROFESSIONNELLES
+========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .azPanel .campaign-map-layout {
+
+    animation:
+
+      azEnter 0.6s ease-out;
+
+  }
+
+  .azPanel .mvChiffres div {
+
+    animation:
+
+      azEnter 0.5s backwards;
+
+  }
+
+  .azPanel .mvChiffres div:hover {
+
+    transform:
+
+      perspective(550px)
+
+      rotateX(6deg)
+
+      translateY(-3px);
+
+    box-shadow:
+
+      0 12px 20px #18345315;
+
+  }
+
+  .azPanel .mvChiffres div:nth-child(2) {
+
+    animation-delay: 0.1s;
+
+  }
+
+  .azPanel .mvChiffres div:nth-child(3) {
+
+    animation-delay: 0.2s;
+
+  }
+
+  .azPanel .campaign-map-marker
+  [aria-pressed="true"]::before {
+
+    animation:
+
+      azPulse 1.9s ease-out infinite;
+
+  }
+
+  .azPanel .campaign-map-marker[aria-pressed="true"]::before {
+
+    animation:
+
+      azPulse 1.9s ease-out infinite;
+
+  }
+
+  .azPanel .mvListe i i {
+
+    animation:
+
+      azGrow 0.8s ease-out;
+
+  }
+
+  .azSlide {
+
+    animation:
+
+      azEnter 0.35s ease-out;
+
+  }
+
+  .mvCompare {
+
+    animation:
+
+      azEnter 0.5s ease-out;
+
+  }
+
+  .azRings i {
+
+    animation:
+
+      azWave 7s ease-in-out
+      infinite alternate;
+
+  }
+
+  .azRings i:nth-child(2) {
+
+    animation-delay: -2s;
+
+  }
+
+  .azRings i:nth-child(3) {
+
+    animation-delay: -4s;
+
+  }
+
+  .azPages button:enabled:hover {
+
+    transform: translateY(-3px);
+
+  }
+
+}
+
+
+/* Animation des vagues */
+
+@keyframes azWave {
+
+  to {
+
+    transform: scale(1.12);
+
+  }
+
+}
+
+
+/* Apparition progressive */
+
+@keyframes azEnter {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateY(9px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateY(0);
+
+  }
+
+}
+
+
+/* Progression des statistiques */
+
+@keyframes azGrow {
+
+  from {
+
+    transform: scaleX(0);
+
+  }
+
+  to {
+
+    transform: scaleX(1);
+
+  }
+
+}
+
+
+/* Pulsation du marqueur */
+
+@keyframes azPulse {
+
+  from {
+
+    opacity: 0.85;
+
+    transform: scale(0.75);
+
+  }
+
+  to {
+
+    opacity: 0;
+
+    transform: scale(1.65);
+
+  }
+
+}

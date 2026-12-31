@@ -15,6 +15,7 @@ import {
   modifierParticipation,
   updateEvenement,
 } from "../api";
+import EventAssistantWidget from "../components/EventAssistantWidget";
 import EventDashboardModal from "../components/EventDashboardModal";
 import EventFormModal from "../components/EventFormModal";
 import EventRow from "../components/EventRow";
@@ -50,6 +51,7 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
   const [cancellingPart, setCancellingPart] = useState(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [qrId, setQrId] = useState(null);
+  const [smartSearch, setSmartSearch] = useState(false);
   const [dashboardMode, setDashboardMode] = useState(null);
 
   useEffect(() => {
@@ -106,17 +108,103 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
     [events, user],
   );
 
+  const smartProfile = useMemo(() => {
+    const types = {};
+    const villes = {};
+    const organizers = {};
+    const capacites = [];
+    const weekdays = {};
+    const refusedTypes = {};
+    const refusedVilles = {};
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    myParticipations.forEach((p) => {
+      const ev = eventsById.get(String(p.evenement)) || p.evenement_detail || {};
+      const t = ev.type_evenement || ev.type;
+      const v = ev.ville;
+      const o = ev.organisateur;
+      const cap = ev.capacite || 0;
+      const d = ev.date_evenement ? new Date(ev.date_evenement) : null;
+      const wd = d ? d.getDay() : null;
+
+      if (p.statut === "acceptee") {
+        if (t) types[t] = (types[t] || 0) + 1;
+        if (v) villes[v] = (villes[v] || 0) + 1;
+        if (o) organizers[o] = (organizers[o] || 0) + 1;
+        if (cap > 0) capacites.push(cap);
+        if (wd !== null) weekdays[wd] = (weekdays[wd] || 0) + 1;
+        if (t && d && d >= thirtyDaysAgo) types[t + "_recent"] = (types[t + "_recent"] || 0) + 1;
+      } else if (p.statut === "refusee") {
+        if (t) refusedTypes[t] = (refusedTypes[t] || 0) + 1;
+        if (v) refusedVilles[v] = (refusedVilles[v] || 0) + 1;
+      }
+    });
+
+    const avgCap = capacites.length > 0 ? capacites.reduce((a, b) => a + b, 0) / capacites.length : 0;
+    return { types, villes, organizers, avgCap, weekdays, refusedTypes, refusedVilles };
+  }, [myParticipations, eventsById]);
+
   const participatedEventIds = useMemo(
     () => new Set(myParticipations.filter((p) => p.statut !== "annulee").map((p) => String(p.evenement))),
     [myParticipations],
   );
 
+  const refusedEventIds = useMemo(
+    () => new Set(myParticipations.filter((p) => p.statut === "refusee").map((p) => String(p.evenement))),
+    [myParticipations],
+  );
+
+  const smartScore = useCallback((e) => {
+    let score = 0;
+    const reasons = [];
+    const t = e.type_evenement || e.type;
+    const v = e.ville;
+    const o = e.organisateur;
+    const cap = e.capacite || 0;
+    const rest = e.places_restantes ?? 0;
+    const d = e.date_evenement ? new Date(e.date_evenement) : null;
+    const wd = d ? d.getDay() : null;
+    const now = new Date();
+
+    if (t && smartProfile.types[t]) {
+      const w = smartProfile.types[t + "_recent"] ? 1.5 : 1;
+      const pts = Math.round(35 * w * Math.min(smartProfile.types[t], 3));
+      score += pts;
+      reasons.push(`Type préféré (${t})`);
+    }
+    if (v && smartProfile.villes[v]) {
+      score += 25 * Math.min(smartProfile.villes[v], 3);
+      reasons.push(`Ville connue (${v})`);
+    }
+    if (o && smartProfile.organizers[o]) {
+      score += 15 * Math.min(smartProfile.organizers[o], 2);
+      reasons.push(`Organisateur apprécié`);
+    }
+    if (smartProfile.avgCap > 0 && cap > 0) {
+      const diff = Math.abs(cap - smartProfile.avgCap) / smartProfile.avgCap;
+      if (diff < 0.4) { score += 10; reasons.push("Taille d’événement familière"); }
+    }
+    if (wd !== null && smartProfile.weekdays[wd]) { score += 10; reasons.push("Jour habituel"); }
+    if (cap > 0 && rest / cap > 0.3) { score += 10; reasons.push("Places disponibles"); }
+    if (d && d > now && d.getTime() - now.getTime() < 7 * 24 * 60 * 60 * 1000) { score += 5; reasons.push("Bientôt"); }
+
+    if (t && smartProfile.refusedTypes[t]) { score -= 20; reasons.push("Type déjà refusé"); }
+    if (v && smartProfile.refusedVilles[v]) { score -= 15; reasons.push("Ville déjà refusée"); }
+    if (participatedEventIds.has(String(e.id))) score -= 200;
+    if (refusedEventIds.has(String(e.id))) score -= 200;
+
+    return { score: Math.max(0, Math.min(100, score)), reasons };
+  }, [smartProfile, participatedEventIds, refusedEventIds]);
+
   const discoverEvents = useMemo(() => {
+    const now = new Date();
     return events.filter((e) => {
       if (user && String(e.organisateur) === String(user.id)) return false;
       if (participatedEventIds.has(String(e.id))) return false;
       if (e.ma_participation && e.ma_participation.statut !== "annulee") return false;
       if (!statut && e.statut !== "planifie") return false;
+      if (e.date_evenement && new Date(e.date_evenement) < now) return false;
       return true;
     });
   }, [events, user, participatedEventIds, statut]);
@@ -166,8 +254,9 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
   }, [search, ville, statut]);
 
   const visible = useMemo(() => {
-    if (tab === "organisateur") return applyCommonFilters(createdEvents);
-    if (tab === "my_events") {
+    let list;
+    if (tab === "organisateur") list = applyCommonFilters(createdEvents);
+    else if (tab === "my_events") {
       const byStatus = myEvents.filter((e) => {
         const st = e.ma_participation?.statut;
         if (myFilter === "participated") return st === "acceptee";
@@ -175,10 +264,18 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
         if (myFilter === "refused") return st === "refusee";
         return true;
       });
-      return applyCommonFilters(byStatus);
+      list = applyCommonFilters(byStatus);
+    } else {
+      list = applyCommonFilters(discoverEvents);
+      if (smartSearch) {
+        list = list.map((e) => {
+          const { score, reasons } = smartScore(e);
+          return { ...e, _matchScore: score, _matchReasons: reasons };
+        }).sort((a, b) => b._matchScore - a._matchScore);
+      }
     }
-    return applyCommonFilters(discoverEvents);
-  }, [tab, myFilter, createdEvents, myEvents, discoverEvents, applyCommonFilters]);
+    return list;
+  }, [tab, myFilter, createdEvents, myEvents, discoverEvents, applyCommonFilters, smartSearch, smartScore]);
 
   const onSaved = async (formData, id) => {
     if (id) await updateEvenement(id, formData);
@@ -298,7 +395,7 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
   }, [tab, myFilter]);
 
   return (
-    <div className="pg">
+    <div className="pg ev-page-in">
       <PageHeader
         crumbs={crumbs}
         title="Événements"
@@ -366,8 +463,8 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
           </div>
         )}
 
-        <div className="row" style={{ gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 220 }}>
+        <div className="ev-filters-bar ev-filter-in">
+          <div className="ev-filter-group">
             <Input
               label="Recherche"
               hideLabel
@@ -377,7 +474,7 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
             />
           </div>
           {villes.length > 0 && (
-            <div style={{ width: 200 }}>
+            <div className="ev-filter-group" style={{ minWidth: 170 }}>
               <Select
                 label="Ville"
                 hideLabel
@@ -390,7 +487,7 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
               />
             </div>
           )}
-          <div style={{ width: 200 }}>
+          <div className="ev-filter-group" style={{ minWidth: 170 }}>
             <Select
               label="Statut"
               hideLabel
@@ -407,6 +504,16 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
               ]}
             />
           </div>
+          {tab === "discover" && (
+            <Button
+              variant={smartSearch ? "navy" : "ghost"}
+              size="sm"
+              className={smartSearch ? "ev-match-pulse" : ""}
+              onClick={() => setSmartSearch((v) => !v)}
+            >
+              {smartSearch ? "✦ Smart Search ON" : "Smart Search"}
+            </Button>
+          )}
         </div>
 
         <div style={{ display: "grid", gap: 14 }}>
@@ -420,6 +527,8 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
                 currentUser={user}
                 pendingCount={pendingCountByEvent.get(String(e.id)) || 0}
                 hideParticipationActions={tab === "organisateur"}
+                matchScore={smartSearch ? e._matchScore : null}
+                matchReasons={smartSearch ? e._matchReasons : null}
                 onEdit={(ev) => { setEditing(ev); setModalOpen(true); }}
                 onDelete={(ev) => setDeleting(ev)}
                 onManage={onManage}
@@ -430,7 +539,7 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
               />
             ))
           ) : (
-            <EmptyState {...emptyProps} />
+            <EmptyState className="ev-empty-in" {...emptyProps} />
           )}
         </div>
       </Tabs>
@@ -497,6 +606,8 @@ export default function EventsPage({ defaultTab = "discover", crumbs = ["Agir", 
       <QrCodeModal open={!!qrId} onClose={() => setQrId(null)} participationId={qrId} />
 
       <EventDashboardModal open={!!dashboardMode} mode={dashboardMode} onClose={() => setDashboardMode(null)} />
+
+      <EventAssistantWidget />
     </div>
   );
 }

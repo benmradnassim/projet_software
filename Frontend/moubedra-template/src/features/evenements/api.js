@@ -533,3 +533,237 @@ export async function getOrganizerDashboard() {
     alertes,
   };
 }
+
+/* ---------- Assistant Événements (IA Gemini + repli local) ---------- */
+const DEMO_USER_CITIES = { 1: "Tunis", 2: "Sfax", 3: "Tunis" };
+const DEMO_TOPICS = {
+  ecologie: ["ecologie", "environnement", "plage", "nettoyage", "dechet", "plantation", "jardin", "vert"],
+  education: ["education", "ecole", "cartable", "eleve", "livre", "etude", "enfant"],
+  solidarite: ["solidarite", "aine", "famille", "couverture", "hygiene", "aide", "social", "jeu"],
+  urgence: ["urgence", "inondation", "crise", "secours", "croissant"],
+};
+
+function normText(v) {
+  return String(v || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function demoSuggestions(role) {
+  if (role === "organisateur") {
+    return [
+      "Quels événements ont besoin de bénévoles ?",
+      "Rédige un post pour promouvoir un événement",
+      "Événements des autres organisateurs",
+    ];
+  }
+  if (role === "citoyen") {
+    return [
+      "Événements près de ma ville",
+      "Où aider cette semaine ?",
+      "Où en sont mes demandes ?",
+    ];
+  }
+  return [
+    "Quels événements sont ouverts ?",
+    "Événements écologie ou solidarité",
+    "Événements avec places libres",
+  ];
+}
+
+function serializeDemoCard(e) {
+  const nb = e.nb_participants || 0;
+  return {
+    id: e.id,
+    titre: e.titre,
+    ville: e.ville || "",
+    lieu: e.lieu || "",
+    date_evenement: e.date_evenement,
+    statut: e.statut,
+    capacite: e.capacite || 0,
+    nb_participants: nb,
+    places_restantes: Math.max(0, (e.capacite || 0) - nb),
+    organisateur_nom: e.organisateur_nom || "",
+  };
+}
+
+/** Pose une question à l'assistant événements (API Django Gemini + repli local en démo). */
+export async function askEventAssistant(message, history = []) {
+  if (!IS_DEMO) {
+    return api.post("/evenements/assistant/", { message, history });
+  }
+
+  await new Promise((r) => setTimeout(r, 260));
+  const u = getCurrentDemoUser();
+  const q = normText(message);
+  const userCity = DEMO_USER_CITIES[u.id] || "";
+  const userCityNorm = normText(userCity);
+
+  // Résout les fenêtres temporelles naturelles ("ce weekend", "samedi", "aujourd'hui", ...)
+  function demoDateWindow() {
+    const today = new Date();
+    const dow = today.getDay(); // 0=dimanche ... 6=samedi
+    const weekend = ["weekend", "week-end", "week end", "fin de semaine", "ce week"];
+    if (weekend.some((k) => q.includes(k))) {
+      const toSat = (5 - dow + 7) % 7;
+      const sat = new Date(today); sat.setDate(today.getDate() + toSat);
+      const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+      return [sat, sun];
+    }
+    const days = { lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6, dimanche: 0 };
+    const dayName = Object.keys(days).find((d) => q.includes(d));
+    if (dayName) {
+      const target = days[dayName];
+      let delta = (target - dow + 7) % 7;
+      if (delta === 0 && today.getHours() > 12) delta = 7;
+      const day = new Date(today); day.setDate(today.getDate() + delta); day.setHours(23, 59, 0, 0);
+      return [day, day];
+    }
+    if (q.includes("aujourdhui") || q.includes("aujourd'hui") || q.includes("maintenant")) {
+      return [today, today];
+    }
+    if (["la semaine", "7 jours", "cette semaine", "prochain", "bientot", "bientôt", "semaine"].some((k) => q.includes(k))) {
+      const end = new Date(today); end.setDate(today.getDate() + 7); end.setHours(23, 59, 0, 0);
+      return [today, end];
+    }
+    return null;
+  }
+
+  const window = demoDateWindow();
+  const inWindow = (e) => {
+    if (!window) return true;
+    const d = new Date(e.date_evenement);
+    return d >= window[0] && d <= window[1];
+  };
+
+  const now = new Date();
+  const openEvents = demoEvents
+    .filter((e) => e.statut === "planifie" && new Date(e.date_evenement) >= now)
+    .filter((e) => u.role !== "organisateur" || Number(e.organisateur) !== u.id)
+    .map(serializeDemoCard);
+  const myParts = demoParticipations.filter((p) => p.utilisateur === u.id && p.statut !== "annulee");
+  const orgEvents = u.role === "organisateur"
+    ? demoEvents.filter((e) => Number(e.organisateur) === u.id).map((e) => ({
+        ...serializeDemoCard(e),
+        en_attente: demoParticipations.filter((p) => p.evenement === e.id && p.utilisateur !== u.id && p.statut === "en_attente").length,
+      }))
+    : [];
+
+  if (u.role === "organisateur" && ["redige", "post", "annonce", "publier", "promouvoir", "message"].some((k) => q.includes(k))) {
+    const target = orgEvents.find((e) => e.statut === "planifie") || orgEvents[0];
+    if (target) {
+      const dateStr = target.date_evenement ? new Date(target.date_evenement).toLocaleDateString("fr-TN") : "bientôt";
+      return {
+        reply: `Voici une proposition de message pour « ${target.titre} » :\nRejoignez-nous le ${dateStr} à ${target.lieu || target.ville} ! Il reste ${target.places_restantes} place(s) sur ${target.capacite} pour agir ensemble. Inscrivez-vous sur moubedra !`,
+        events: [target],
+        suggestions: demoSuggestions(u.role),
+        source: "demo",
+      };
+    }
+  }
+
+  if (u.role === "organisateur" && ["manque", "besoin", "demande", "attente", "mes evenement", "organis"].some((k) => q.includes(k))) {
+    if (!orgEvents.length) {
+      return {
+        reply: "Vous n'avez pas encore créé d'événement. Utilisez « Créer un événement » dans l'onglet Organisateur.",
+        events: [],
+        suggestions: demoSuggestions(u.role),
+        source: "demo",
+      };
+    }
+    const pending = orgEvents.reduce((s, e) => s + (e.en_attente || 0), 0);
+    const openLow = orgEvents.filter((e) => e.statut === "planifie" && e.places_restantes > 0).sort((a, b) => b.places_restantes - a.places_restantes);
+    const extra = openLow[0] ? ` « ${openLow[0].titre} » a encore ${openLow[0].places_restantes} place(s) libre(s).` : "";
+    return {
+      reply: `Vous gérez ${orgEvents.length} événement(s) avec ${pending} demande(s) en attente de réponse.${extra}`,
+      events: (openLow.length ? openLow : orgEvents).slice(0, 3),
+      suggestions: demoSuggestions(u.role),
+      source: "demo",
+    };
+  }
+
+  if (["demande", "statut", "attente", "accepte", "refuse", "mes participation", "mes evenement"].some((k) => q.includes(k))) {
+    if (!myParts.length) {
+      return {
+        reply: "Vous n'avez aucune demande active pour le moment. Voici quelques événements ouverts à découvrir :",
+        events: openEvents.filter((e) => e.places_restantes > 0).slice(0, 3),
+        suggestions: demoSuggestions(u.role),
+        source: "demo",
+      };
+    }
+    const acc = myParts.filter((p) => p.statut === "acceptee").length;
+    const wait = myParts.filter((p) => p.statut === "en_attente").length;
+    const ref = myParts.filter((p) => p.statut === "refusee").length;
+    const ids = new Set(myParts.slice(0, 3).map((p) => p.evenement));
+    return {
+      reply: `Vous avez ${myParts.length} demande(s) active(s) : ${acc} acceptée(s), ${wait} en attente et ${ref} refusée(s). Retrouvez vos QR codes dans l'onglet « Mes événements ».`,
+      events: openEvents.filter((e) => ids.has(e.id)).slice(0, 3),
+      suggestions: demoSuggestions(u.role),
+      source: "demo",
+    };
+  }
+
+  const available = openEvents.filter((e) => e.places_restantes > 0);
+  const pool = window ? available.filter(inWindow) : available;
+  if (window && !pool.length) {
+    return {
+      reply: "Aucun événement ouvert n'est prévu pour cette période.",
+      events: [],
+      suggestions: [],
+      source: "demo",
+    };
+  }
+
+  const cities = [...new Set(openEvents.map((e) => normText(e.ville)).filter(Boolean))];
+  let askedCity = cities.find((c) => q.includes(c));
+  if (!askedCity) {
+    const toks = (q.match(/[a-z0-9]+/g) || []).filter((t) => t.length >= 3);
+    askedCity = cities.find((c) => toks.some((t) => c.includes(t) || t.includes(c))) || "";
+  }
+  if (askedCity) {
+    const cityHits = available.filter((e) => normText(e.ville).includes(askedCity));
+    const cityLabel = (cityHits[0]?.ville) || (openEvents.find((e) => normText(e.ville).includes(askedCity))?.ville) || askedCity;
+    if (cityHits.length) {
+      return { reply: `Oui. ${cityHits.length} événement(s) ouvert(s) à ${cityLabel} avec des places disponibles.`, events: cityHits.slice(0, 3), suggestions: [], source: "demo" };
+    }
+    const anyCity = openEvents.filter((e) => normText(e.ville).includes(askedCity));
+    if (anyCity.length) {
+      return { reply: `Il y a ${anyCity.length} événement(s) à ${cityLabel}, mais aucun n'a de places disponibles pour le moment.`, events: anyCity.slice(0, 3), suggestions: [], source: "demo" };
+    }
+    return { reply: `Aucun événement ouvert prévu à ${cityLabel} pour le moment.`, events: [], suggestions: [], source: "demo" };
+  }
+
+  if (userCity && ["ma ville", "pres de", "proche"].some((k) => q.includes(k))) {
+    const near = pool.filter((e) => normText(e.ville).includes(userCityNorm)).slice(0, 3);
+    if (near.length) {
+      return { reply: `Voici ${near.length} événement(s) ouvert(s) près de ${userCity} :`, events: near, suggestions: [], source: "demo" };
+    }
+  }
+
+  const tokens = (q.match(/[a-z0-9]+/g) || []).filter((t) => t.length >= 3);
+  const scored = pool
+    .map((e) => {
+      const hay = normText(`${e.titre} ${e.lieu} ${e.ville} ${e.organisateur_nom}`);
+      let s = 0;
+      tokens.forEach((t) => { if (hay.includes(t)) s += 3; });
+      Object.values(DEMO_TOPICS).forEach((syns) => {
+        if (syns.some((k) => q.includes(k)) && syns.some((k) => hay.includes(k))) s += 4;
+      });
+      return { s, e };
+    })
+    .sort((a, b) => b.s - a.s);
+  const matched = scored.filter((x) => x.s > 0).map((x) => x.e).slice(0, 3);
+  const chosen = matched.length ? matched : pool.slice(0, 3);
+
+  return {
+    reply: chosen.length
+      ? `Voici ${chosen.length} événement(s) qui peuvent vous intéresser :`
+      : "Aucun événement ouvert n'est disponible pour le moment.",
+    events: chosen,
+    suggestions: [],
+    source: "demo",
+  };
+}

@@ -35,6 +35,8 @@ export default function EventRow({
   onCancelParticipation,
   pendingCount = 0,
   hideParticipationActions = false,
+  matchScore = null,
+  matchReasons = null,
 }) {
   const isOwner = currentUser && String(e.organisateur) === String(currentUser.id);
   const ma = e.ma_participation;
@@ -73,7 +75,16 @@ export default function EventRow({
               {e.organisateur_nom && <span>par {e.organisateur_nom}</span>}
             </div>
           </div>
-          <Badge tone={evTone}>{evLabel}</Badge>
+          <Badge tone={evTone} className={evTone === "ok" ? "ev-status-planifie" : ""}>
+            <span className="ev-status-dot" aria-hidden="true"></span>
+            {evLabel}
+          </Badge>
+          {matchScore != null && matchScore > 0 && matchReasons && matchReasons.length > 0 && (
+            <span className="ev-match-badge" title={matchReasons.join(" · ")}>
+              <span className="ev-match-dot" aria-hidden="true"></span>
+              Match {matchScore}%
+            </span>
+          )}
         </div>
         {e.description && (
           <p style={{ margin: 0, color: "var(--muted)" }}>

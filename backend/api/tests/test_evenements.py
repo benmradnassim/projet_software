@@ -347,3 +347,67 @@ class EvenementSpecTests(APITestCase):
         self.assertIn("evenements_actifs", res_org.data)
         self.assertIn("presque_complets", res_org.data)
         self.assertIn("a_promouvoir", res_org.data)
+
+    def test_assistant_local_et_gemini_mock(self):
+        """L'assistant répond en mode local sans clé API et avec Gemini si configuré."""
+        from unittest.mock import patch
+
+        # Empty message rejected
+        res_empty = self.client.post("/api/evenements/assistant/", {"message": "   "}, format="json")
+        self.assertEqual(res_empty.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Visitor discovery fallback (no GEMINI_API_KEY)
+        with patch.dict("os.environ", {"GEMINI_API_KEY": ""}, clear=False):
+            res_anon = self.client.post("/api/evenements/assistant/", {"message": "Quels événements à Tunis ?"}, format="json")
+            self.assertEqual(res_anon.status_code, status.HTTP_200_OK)
+            self.assertEqual(res_anon.data["source"], "local")
+            self.assertTrue(any(e["id"] == self.event.id for e in res_anon.data["events"]))
+
+            # Citizen participation status query
+            DemandeParticipationEvenement.objects.create(
+                utilisateur=self.citoyen,
+                evenement=self.event,
+                statut=DemandeParticipationEvenement.Statut.EN_ATTENTE,
+                **PARTICIPANT,
+            )
+            self.client.force_authenticate(self.citoyen)
+            res_cit = self.client.post("/api/evenements/assistant/", {"message": "Où en sont mes demandes ?"}, format="json")
+            self.assertEqual(res_cit.status_code, status.HTTP_200_OK)
+            self.assertIn("1 en attente", res_cit.data["reply"])
+
+            # Organizer promo draft
+            self.client.force_authenticate(self.organisateur)
+            res_org = self.client.post("/api/evenements/assistant/", {"message": "Rédige un post pour promouvoir"}, format="json")
+            self.assertEqual(res_org.status_code, status.HTTP_200_OK)
+            self.assertIn(self.event.titre, res_org.data["reply"])
+
+        # Gemini mocked response with grounding check
+        class _FakeResp:
+            def __init__(self, payload):
+                self._raw = payload
+
+            def read(self):
+                import json
+                return json.dumps(self._raw).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        fake_gemini = {
+            "outputs": [
+                {
+                    "type": "text",
+                    "text": f'{{"reply": "Voici l événement à Tunis.", "event_ids": [{self.event.id}, 999999], "suggestions": ["Voir plus"]}}',
+                }
+            ]
+        }
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "test-key"}, clear=False):
+            with patch("api.components.evenement.assistant.urllib.request.urlopen", return_value=_FakeResp(fake_gemini)):
+                self.client.force_authenticate(self.citoyen)
+                res_ai = self.client.post("/api/evenements/assistant/", {"message": "Recommande un événement"}, format="json")
+                self.assertEqual(res_ai.status_code, status.HTTP_200_OK)
+                self.assertEqual(res_ai.data["source"], "gemini")
+                self.assertEqual([e["id"] for e in res_ai.data["events"]], [self.event.id])

@@ -4,12 +4,13 @@ from datetime import timedelta
 
 from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from api.components.evenement.assistant import answer_event_question
 from api.models import DemandeParticipationEvenement, Evenement
 from api.permissions import CanManageEvenement
 from api.serializers.evenement import EvenementSerializer
@@ -291,3 +292,11 @@ class EvenementViewSet(viewsets.ModelViewSet):
         if getattr(request.user, "role", None) != "organisateur":
             raise PermissionDenied("Le rôle organisateur est requis pour accéder à ce tableau de bord.")
         return Response(_build_organisateur_dashboard(request.user))
+
+    @action(detail=False, methods=["post"], url_path="assistant", permission_classes=[AllowAny])
+    def assistant(self, request):
+        message = str(request.data.get("message") or "").strip()
+        if not message:
+            return Response({"message": "Saisissez une question pour l'assistant."}, status=status.HTTP_400_BAD_REQUEST)
+        history = request.data.get("history") if isinstance(request.data.get("history"), list) else []
+        return Response(answer_event_question(request.user, message[:1000], history))

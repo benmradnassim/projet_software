@@ -216,12 +216,28 @@ function organizerInsight(data) {
 }
 
 function ParticipantDashboardBody({ data }) {
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
   const insight = participantInsight(data);
-  const events = useMemo(() => sortParticipantEvents(data.evenements || []), [data.evenements]);
+  const allEvents = sortParticipantEvents(data.evenements || []);
+  const events = useMemo(() => allEvents.filter((ev) => {
+    if (filter !== "all" && ev.statut !== filter) return false;
+    if (query && !String(ev.titre || "").toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  }), [allEvents, filter, query]);
 
   return (
     <div className="ev-dash">
       <InsightBanner tone={insight.tone} title={insight.title} text={insight.text} />
+
+      <div className="ev-dash-filters">
+        <input className="ev-dash-filter-input" placeholder="Rechercher…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {["all","en_attente","acceptee","refusee"].map((f) => (
+          <button key={f} type="button" className={`ev-dash-filter-chip ${filter===f?"active":""}`} onClick={() => setFilter(f)}>
+            {f === "all" ? "Tous" : f === "en_attente" ? "En attente" : f === "acceptee" ? "Confirmés" : "Refusés"}
+          </button>
+        ))}
+      </div>
 
       <div className="ev-dash-kpis">
         <KpiTile icon={Clock} tone="wait" label="En attente" value={data.en_attente} hint="Réponse organisateur" />
@@ -289,8 +305,15 @@ function ParticipantDashboardBody({ data }) {
 }
 
 function OrganizerDashboardBody({ data, onClose }) {
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
   const insight = organizerInsight(data);
-  const events = data.top_evenements || [];
+  const allEvents = data.top_evenements || [];
+  const events = useMemo(() => allEvents.filter((e) => {
+    if (filter !== "all" && e.statut !== filter) return false;
+    if (query && !String(e.titre || "").toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  }), [allEvents, filter, query]);
 
   return (
     <div className="ev-dash">
@@ -304,6 +327,15 @@ function OrganizerDashboardBody({ data, onClose }) {
           </Button>
         ) : null}
       />
+
+      <div className="ev-dash-filters">
+        <input className="ev-dash-filter-input" placeholder="Rechercher…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {["all","planifie","complet","annule","termine"].map((f) => (
+          <button key={f} type="button" className={`ev-dash-filter-chip ${filter===f?"active":""}`} onClick={() => setFilter(f)}>
+            {f === "all" ? "Tous" : f === "planifie" ? "Planifiés" : f === "complet" ? "Complets" : f === "annule" ? "Annulés" : "Terminés"}
+          </button>
+        ))}
+      </div>
 
       <div className="ev-dash-kpis">
         <KpiTile

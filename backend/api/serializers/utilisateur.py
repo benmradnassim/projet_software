@@ -54,7 +54,7 @@ class InscriptionSerializer(serializers.ModelSerializer):
         # Rôle et statut imposés côté serveur, quelles que soient les données envoyées.
         # Le compte reste « En attente » tant que le lien reçu par e-mail n'a pas été cliqué.
         validated_data["first_name"] = validated_data["prenom"]
-        return Utilisateur.objects.create_user(
+        return Utilisateur.objects.create_real_user(
             **validated_data, role=Utilisateur.Role.CITOYEN, statut=Utilisateur.Statut.EN_ATTENTE
         )
 

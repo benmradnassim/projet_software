@@ -1,7 +1,8 @@
 from django.db import models
+from api.components.provenance import ProvenanceTrackedModel
 
 
-class Evenement(models.Model):
+class Evenement(ProvenanceTrackedModel):
     class Statut(models.TextChoices):
         PLANIFIE = "planifie", "Planifié"
         COMPLET = "complet", "Complet"
@@ -18,6 +19,11 @@ class Evenement(models.Model):
     capacite = models.PositiveIntegerField()
     image = models.ImageField(upload_to="events/", blank=True, default="")
     statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.PLANIFIE)
+    date_publication = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
+    modifie_le = models.DateTimeField(auto_now=True)
+
+    def provenance_sources(self):
+        return (self.organisateur, self.campagne if self.campagne_id else None)
 
     def __str__(self):
         return self.titre

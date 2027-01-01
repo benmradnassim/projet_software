@@ -1,0 +1,13 @@
+.attendance-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.attendance-stat { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; padding: 16px; border: 1px solid var(--border, #e1e5e2); border-radius: 14px; color: #214078; }
+.attendance-stat strong { grid-column: 2; font-size: 1.6rem; }
+.attendance-rate { margin: 18px 0 0; color: #214078; }
+.attendance-rate span { color: #58677d; }
+.attendance-warning { display: flex; align-items: center; gap: 8px; color: #b42318; }
+.attendance-close-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.attendance-participant-list { display: grid; margin-top: 10px; }
+.attendance-participant { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid var(--border, #e1e5e2); }
+.attendance-participant-name { display: flex; align-items: center; gap: 10px; }
+.attendance-participant-name input { width: 18px; height: 18px; accent-color: #214078; }
+@media (max-width: 760px) { .attendance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 440px) { .attendance-stats { grid-template-columns: 1fr; } }

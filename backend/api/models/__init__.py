@@ -9,3 +9,19 @@ from api.components.participation_campagne.models import DemandeParticipationCam
 from api.components.participation_evenement.models import DemandeParticipationEvenement
 from api.components.demande_organisateur.models import DemandeOrganisateur
 from .signalement import Signalement
+from api.components.recommandation.models import (
+    RecommendationFeedback,
+    RecommendationImpression,
+    RecommendationInterest,
+    RecommendationSession,
+)
+from api.components.participation_intelligente.models import (
+    AttendanceDecision,
+    AttendanceFeatureSnapshot,
+    EventAttendanceClosure,
+    EventRegistrationClosure,
+    QRObservationGroup,
+    QRObservationGroupReview,
+    QRValidationAttempt,
+    QRBehaviorReview,
+)

@@ -1,6 +1,4 @@
 """API endpoints for DemandeParticipationCampagne."""
-import uuid
-
 from django.db import transaction
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
@@ -13,6 +11,8 @@ from api.models import DemandeParticipationCampagne
 from api.participation_services import POINTS_PAR_ACCEPTATION, attribuer_points, envoyer_confirmation_acceptation
 from api.serializers import DemandeParticipationCampagneSerializer
 from api.permissions import IsParticipationOwnerOrOrganizer
+from api.components.participation_intelligente.models import QRValidationAttempt
+from api.components.participation_intelligente.services import process_qr_validation
 
 
 class DemandeParticipationCampagneViewSet(viewsets.ModelViewSet):
@@ -68,10 +68,11 @@ class DemandeParticipationCampagneViewSet(viewsets.ModelViewSet):
             if locked.statut != DemandeParticipationCampagne.Statut.EN_ATTENTE:
                 return Response({"detail": "Cette demande a déjà été traitée."}, status=status.HTTP_409_CONFLICT)
             locked.statut = statut
+            locked.date_traitement = timezone.now()
             points_gagnes = False
             if statut == DemandeParticipationCampagne.Statut.ACCEPTEE:
                 points_gagnes = attribuer_points(locked)
-            locked.save(update_fields=["statut", "points_attribues"])
+            locked.save(update_fields=["statut", "date_traitement", "points_attribues"])
             participation = locked
 
         data = DemandeParticipationCampagneSerializer(participation, context={"request": request}).data
@@ -120,36 +121,15 @@ class DemandeParticipationCampagneViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["post"], url_path="verify-qr")
     def verify_qr(self, request):
-        if getattr(request.user, "role", None) != "organisateur":
-            return Response({"valide": False, "detail": "Seul un organisateur peut vérifier un QR code."}, status=status.HTTP_403_FORBIDDEN)
-        try:
-            code_qr = uuid.UUID(str(request.data.get("code_qr")))
-        except (ValueError, TypeError, AttributeError):
-            return Response({"valide": False, "detail": "Code QR invalide."}, status=status.HTTP_400_BAD_REQUEST)
-
-        with transaction.atomic():
-            try:
-                participation = (
-                    DemandeParticipationCampagne.objects.select_for_update()
-                    .select_related("utilisateur", "campagne")
-                    .get(code_qr=code_qr)
-                )
-            except DemandeParticipationCampagne.DoesNotExist:
-                return Response({"valide": False, "detail": "Code QR introuvable."}, status=status.HTTP_404_NOT_FOUND)
-
-            if participation.campagne.organisateur_id != request.user.id:
-                return Response({"valide": False, "detail": "Ce QR code appartient à une autre campagne."}, status=status.HTTP_403_FORBIDDEN)
-            if participation.statut != DemandeParticipationCampagne.Statut.ACCEPTEE:
-                return Response({"valide": False, "detail": "Cette participation n'est pas acceptée."}, status=status.HTTP_400_BAD_REQUEST)
-            if participation.date_arrivee is not None:
-                return Response({
-                    "valide": False,
-                    "detail": "La présence de ce participant a déjà été enregistrée.",
-                    "date_arrivee": participation.date_arrivee,
-                }, status=status.HTTP_409_CONFLICT)
-
-            participation.date_arrivee = timezone.now()
-            participation.save(update_fields=["date_arrivee"])
+        code_status, participation, body = process_qr_validation(
+            scanner=request.user,
+            raw_code=request.data.get("code_qr"),
+            target_type=QRValidationAttempt.TargetType.CAMPAGNE,
+        )
+        if code_status != status.HTTP_200_OK:
+            if code_status == status.HTTP_403_FORBIDDEN and request.user.role == "organisateur":
+                body["detail"] = "Ce QR code appartient à une autre campagne."
+            return Response(body, status=code_status)
 
         data = DemandeParticipationCampagneSerializer(participation, context={"request": request}).data
         participant = getattr(participation.utilisateur, "nom_complet", "") or participation.utilisateur.email

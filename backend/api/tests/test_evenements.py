@@ -40,7 +40,9 @@ class EvenementSpecTests(APITestCase):
             organisateur=self.organisateur,
             titre="Event planifié",
             description="Desc",
-            date_evenement=timezone.now() + timedelta(days=7),
+            # This fixture is used by the QR success path; keep it inside the
+            # real check-in window while other tests remain free to set dates.
+            date_evenement=timezone.now() - timedelta(minutes=1),
             lieu="Tunis",
             ville="Tunis",
             capacite=2,
@@ -62,6 +64,7 @@ class EvenementSpecTests(APITestCase):
         }, format="multipart")
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertTrue(res.data["image"])
+        self.assertIsNotNone(res.data["date_publication"])
 
         # >5MB valid image
         buf = BytesIO()
@@ -110,6 +113,29 @@ class EvenementSpecTests(APITestCase):
         res = self.client.get("/api/evenements/")
         titles = [r["titre"] for r in res.data["results"]]
         self.assertIn("Autre org", titles)
+
+    def test_existing_planned_event_edit_does_not_invent_publication_date(self):
+        legacy_event = Evenement.objects.create(
+            organisateur=self.organisateur,
+            titre="Ancien événement planifié",
+            description="",
+            date_evenement=timezone.now() + timedelta(days=10),
+            lieu="Tunis",
+            ville="Tunis",
+            capacite=5,
+            statut=Evenement.Statut.PLANIFIE,
+        )
+        self.client.force_authenticate(self.organisateur)
+
+        response = self.client.patch(
+            f"/api/evenements/{legacy_event.pk}/",
+            {"description": "Description mise à jour"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        legacy_event.refresh_from_db()
+        self.assertIsNone(legacy_event.date_publication)
 
     def test_citizen_cannot_manage_event(self):
         self.client.force_authenticate(self.citoyen)

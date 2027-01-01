@@ -59,8 +59,12 @@ class Command(BaseCommand):
                     "role": role,
                     "ville": city,
                     "statut": User.Statut.ACTIF,
+                    "is_demo": True,
                 },
             )
+            if not user.is_demo:
+                user.is_demo = True
+                user.save(update_fields=["is_demo"])
             if created:
                 user.set_password("MoubedraDemo2026!")
                 user.save(update_fields=["password"])
@@ -77,6 +81,7 @@ class Command(BaseCommand):
                 "statut": User.Statut.ACTIF,
                 "is_staff": True,
                 "is_superuser": True,
+                "is_demo": True,
             },
         )
         if created:

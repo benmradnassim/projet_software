@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CalendarPlus, ChevronRight, Download, QrCode } from 'lucide-react';
+import { CalendarPlus, Download, QrCode } from 'lucide-react';
 import { useAuth } from '../../../app/AuthContext';
 import { Badge, Breadcrumb, Button, CountUp, DateBadge, Icon, Panel, ProgressBar, SkeletonList, useToast } from '../../../design/components';
 import { formatTime } from '../../../lib/format';
@@ -7,6 +7,7 @@ import { useApi } from '../../../lib/useApi';
 import { listCampagnes, pctCampagne } from '../../campagnes';
 import { getEvenement } from '../../evenements';
 import { getTableauDeBord } from '../api';
+import RecommendationsPanel from '../../recommandations/RecommendationsPanel';
 import '../utilisateurs.css';
 
 export default function CitizenDashboardPage() {
@@ -142,25 +143,9 @@ export default function CitizenDashboardPage() {
             </ul>
           </Panel>
         </div>
-        <Panel title="Choisies pour vous">
-          <p style={{ fontSize: 14, color: 'var(--muted)', margin: '-6px 0 6px' }}>Selon votre ville : {user.ville} et alentours</p>
-          <ul className="list">
-            {tdb?.pour_vous.map(camp).filter(Boolean).map((c) => (
-              <li key={c.id}>
-                <Link to={`/campagnes/${c.id}`} className="it link">
-                  <img className="thumb" src={c.image} alt="" style={{ objectPosition: c.image_position }} />
-                  <div className="gw">
-                    <h4>{c.titre}</h4>
-                    <small>
-                      {c.ville} · {pctCampagne(c)} %{c.urgent && <b style={{ color: 'var(--no-fg)' }}> · urgent</b>}
-                    </small>
-                  </div>
-                  <ChevronRight size={18} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <section className="citizen-discover" aria-label="Découvrir des recommandations et gérer mes centres d’intérêt">
+          <RecommendationsPanel />
+        </section>
       </div>
     </div>
   );

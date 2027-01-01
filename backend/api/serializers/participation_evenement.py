@@ -17,6 +17,7 @@ class DemandeParticipationEvenementSerializer(serializers.ModelSerializer):
             "utilisateur",
             "evenement",
             "date_demande",
+            "date_traitement",
             "type",
             "motif",
             "nom",
@@ -33,7 +34,7 @@ class DemandeParticipationEvenementSerializer(serializers.ModelSerializer):
             "presence_validee",
             "date_arrivee",
         ]
-        read_only_fields = ["id", "utilisateur", "date_demande", "statut", "code_qr", "presence_validee", "date_arrivee"]
+        read_only_fields = ["id", "utilisateur", "date_demande", "date_traitement", "statut", "code_qr", "presence_validee", "date_arrivee"]
 
     CHAMPS_PARTICIPANT = ("nom", "prenom", "cin", "telephone", "adresse", "motif")
 

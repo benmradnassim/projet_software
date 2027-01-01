@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+from django.utils import timezone
 
 from api.models import Campagne
 from api.serializers.campagne import CampagnePhotoSerializer, CampagneSerializer
@@ -108,7 +109,8 @@ class CampagneViewSet(viewsets.ModelViewSet):
             })
 
         campagne.statut = Campagne.Statut.EN_COURS
-        campagne.save(update_fields=["statut", "modifie_le"])
+        campagne.date_publication = timezone.now()
+        campagne.save(update_fields=["statut", "date_publication", "modifie_le"])
 
         return Response({
             "message": "Campagne publiée avec succès.",

@@ -13,6 +13,7 @@ class DemandeParticipationCampagneSerializer(serializers.ModelSerializer):
             "utilisateur",
             "campagne",
             "date_demande",
+            "date_traitement",
             "type",
             "motif",
             "nom",
@@ -26,7 +27,7 @@ class DemandeParticipationCampagneSerializer(serializers.ModelSerializer):
             "date_arrivee",
             "utilisateur_nom",
         ]
-        read_only_fields = ["id", "utilisateur", "date_demande", "statut", "code_qr", "presence_validee", "date_arrivee"]
+        read_only_fields = ["id", "utilisateur", "date_demande", "date_traitement", "statut", "code_qr", "presence_validee", "date_arrivee"]
 
     def get_presence_validee(self, obj):
         return obj.date_arrivee is not None

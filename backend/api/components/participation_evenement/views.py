@@ -15,6 +15,10 @@ from api.models import DemandeParticipationEvenement, Evenement
 from api.permissions import CanManageParticipationEvenement
 from api.participation_services import POINTS_PAR_ACCEPTATION, attribuer_points, envoyer_confirmation_acceptation
 from api.serializers.participation_evenement import DemandeParticipationEvenementSerializer
+from api.components.participation_intelligente.models import QRValidationAttempt
+from api.components.participation_intelligente.services import process_qr_validation
+from api.components.participation_intelligente.attendance_dataset import capture_attendance_feature_snapshot
+from api.components.participation_intelligente.models import AttendanceDecision, EventAttendanceClosure, EventRegistrationClosure
 
 
 class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
@@ -61,6 +65,8 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
         try:
             with transaction.atomic():
                 event = Evenement.objects.select_for_update().get(pk=evenement.pk)
+                if EventRegistrationClosure.objects.filter(event=event).exists():
+                    raise ValidationError({"evenement": "Les inscriptions de cet événement sont clôturées."})
                 if event.statut != Evenement.Statut.PLANIFIE:
                     raise ValidationError({"evenement": "Cet événement n'accepte pas de nouvelles participations."})
                 accepted = DemandeParticipationEvenement.objects.filter(
@@ -72,6 +78,26 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
                 serializer.save(utilisateur=user)
         except IntegrityError:
             raise ValidationError({"evenement": "Vous avez déjà une demande pour cet événement."})
+
+    def destroy(self, request, *args, **kwargs):
+        participation = self.get_object()
+        finalized = (
+            participation.date_arrivee is not None
+            or participation.attendance_decisions.exists()
+            or (
+                participation.statut == DemandeParticipationEvenement.Statut.ACCEPTEE
+                    and (
+                        EventAttendanceClosure.objects.filter(event_id=participation.evenement_id).exists()
+                        or EventRegistrationClosure.objects.filter(event_id=participation.evenement_id).exists()
+                    )
+            )
+        )
+        if finalized:
+            return Response(
+                {"detail": "Une participation déjà pointée ou incluse dans un pointage clôturé ne peut pas être supprimée."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=["post"])
     def traiter(self, request, pk=None):
@@ -87,7 +113,8 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
 
         if action_value == "refuser":
             participation.statut = DemandeParticipationEvenement.Statut.REFUSEE
-            participation.save(update_fields=["statut"])
+            participation.date_traitement = timezone.now()
+            participation.save(update_fields=["statut", "date_traitement"])
             return Response(DemandeParticipationEvenementSerializer(participation, context={"request": request}).data)
 
         with transaction.atomic():
@@ -95,6 +122,8 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
             if locked.statut != DemandeParticipationEvenement.Statut.EN_ATTENTE:
                 return Response({"detail": "Cette demande a déjà été traitée."}, status=status.HTTP_409_CONFLICT)
             event = Evenement.objects.select_for_update().get(pk=locked.evenement_id)
+            if EventRegistrationClosure.objects.filter(event=event).exists():
+                return Response({"detail": "Les inscriptions de cet événement sont clôturées."}, status=status.HTTP_409_CONFLICT)
             if event.statut != Evenement.Statut.PLANIFIE:
                 return Response({"detail": "Cet événement n'accepte pas de nouvelles participations."}, status=status.HTTP_409_CONFLICT)
             accepted = DemandeParticipationEvenement.objects.filter(
@@ -104,10 +133,12 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
             if accepted >= event.capacite:
                 return Response({"detail": "La capacité maximale de cet événement est atteinte."}, status=status.HTTP_409_CONFLICT)
             locked.statut = DemandeParticipationEvenement.Statut.ACCEPTEE
+            locked.date_traitement = timezone.now()
             if not locked.code_qr:
                 locked.code_qr = uuid.uuid4()
             points_gagnes = attribuer_points(locked)
-            locked.save(update_fields=["statut", "code_qr", "points_attribues"])
+            locked.save(update_fields=["statut", "date_traitement", "code_qr", "points_attribues"])
+            capture_attendance_feature_snapshot(locked, captured_at=locked.date_traitement)
             participation = locked
 
         resultat_email = envoyer_confirmation_acceptation(
@@ -143,37 +174,15 @@ class DemandeParticipationEvenementViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["post"], url_path="verify-qr")
     def verify_qr(self, request):
-        if getattr(request.user, "role", None) != "organisateur":
-            return Response({"valide": False, "detail": "Seul un organisateur peut vérifier un QR code."}, status=status.HTTP_403_FORBIDDEN)
-        raw_code = request.data.get("code_qr")
-        try:
-            code_qr = uuid.UUID(str(raw_code))
-        except (ValueError, TypeError, AttributeError):
-            return Response({"valide": False, "detail": "Code QR invalide."}, status=status.HTTP_400_BAD_REQUEST)
-
-        with transaction.atomic():
-            try:
-                participation = (
-                    DemandeParticipationEvenement.objects.select_for_update()
-                    .select_related("utilisateur", "evenement")
-                    .get(code_qr=code_qr)
-                )
-            except DemandeParticipationEvenement.DoesNotExist:
-                return Response({"valide": False, "detail": "Code QR introuvable."}, status=status.HTTP_404_NOT_FOUND)
-
-            if participation.evenement.organisateur_id != request.user.id:
-                return Response({"valide": False, "detail": "Ce QR code appartient à un autre événement."}, status=status.HTTP_403_FORBIDDEN)
-            if participation.statut != DemandeParticipationEvenement.Statut.ACCEPTEE:
-                return Response({"valide": False, "detail": "Cette participation n'est pas acceptée."}, status=status.HTTP_400_BAD_REQUEST)
-            if participation.date_arrivee is not None:
-                return Response({
-                    "valide": False,
-                    "detail": "La présence de ce participant a déjà été enregistrée.",
-                    "date_arrivee": participation.date_arrivee,
-                }, status=status.HTTP_409_CONFLICT)
-
-            participation.date_arrivee = timezone.now()
-            participation.save(update_fields=["date_arrivee"])
+        code_status, participation, body = process_qr_validation(
+            scanner=request.user,
+            raw_code=request.data.get("code_qr"),
+            target_type=QRValidationAttempt.TargetType.EVENEMENT,
+        )
+        if code_status != status.HTTP_200_OK:
+            if code_status == status.HTTP_403_FORBIDDEN and request.user.role == "organisateur":
+                body["detail"] = "Ce QR code appartient à un autre événement."
+            return Response(body, status=code_status)
 
         participant = getattr(participation.utilisateur, "nom_complet", "") or participation.utilisateur.email
         return Response(

@@ -9,3 +9,18 @@ env/
 
 # Divers
 .vscode/
+# Bases SQLite et sauvegardes locales
+backend/db.sqlite3
+backend/*.bak
+backend/**/*.bak
+
+# Artefacts et résultats expérimentaux générés localement
+backend/var/
+
+# Fichiers temporaires de réparation
+*.pre-utf8-repair.bak
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/

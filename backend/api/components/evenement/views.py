@@ -6,13 +6,14 @@ from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from api.models import DemandeParticipationEvenement, Evenement
 from api.permissions import CanManageEvenement
 from api.serializers.evenement import EvenementSerializer
+from api.components.participation_intelligente.models import EventAttendanceClosure, EventRegistrationClosure
 
 
 _PARTICIPATION_TYPE_LABELS = {
@@ -278,7 +279,32 @@ class EvenementViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if getattr(self.request.user, "role", None) != "organisateur":
             raise PermissionDenied("Le rôle organisateur est requis pour créer cette ressource.")
-        serializer.save(organisateur=self.request.user)
+        evenement = serializer.save(organisateur=self.request.user)
+        if evenement.statut == Evenement.Statut.PLANIFIE:
+            evenement.date_publication = timezone.now()
+            evenement.save(update_fields=["date_publication", "modifie_le"])
+
+    def perform_update(self, serializer):
+        if EventAttendanceClosure.objects.filter(event=serializer.instance).exists():
+            raise ValidationError({"detail": "Les informations d'un événement ne peuvent plus être modifiées après clôture du pointage."})
+        statut_precedent = serializer.instance.statut
+        evenement = serializer.save()
+        if (
+            evenement.statut == Evenement.Statut.PLANIFIE
+            and evenement.date_publication is None
+            and statut_precedent != Evenement.Statut.PLANIFIE
+        ):
+            evenement.date_publication = timezone.now()
+            evenement.save(update_fields=["date_publication", "modifie_le"])
+
+    def destroy(self, request, *args, **kwargs):
+        event = self.get_object()
+        if (
+            EventAttendanceClosure.objects.filter(event=event).exists()
+            or EventRegistrationClosure.objects.filter(event=event).exists()
+        ):
+            return Response({"detail": "Un événement avec un pointage ou des inscriptions clôturés ne peut pas être supprimé."}, status=409)
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=False, methods=["get"], url_path="dashboard-participant", permission_classes=[IsAuthenticated])
     def dashboard_participant(self, request):

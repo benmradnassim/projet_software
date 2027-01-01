@@ -1,9 +1,10 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils import timezone
+from api.components.provenance import DataProvenance, ProvenanceQuerySet, ProvenanceTrackedModel, _REAL_USER_CREATION_TOKEN
 
 
-class UtilisateurManager(BaseUserManager):
+class UtilisateurManager(BaseUserManager.from_queryset(ProvenanceQuerySet)):
     use_in_migrations = True
 
     def _create_user(self, email, password, **extra_fields):
@@ -19,6 +20,25 @@ class UtilisateurManager(BaseUserManager):
         extra_fields.setdefault("is_superuser", False)
         return self._create_user(email, password, **extra_fields)
 
+    def create_real_user(self, email, password=None, **extra_fields):
+        """Create a platform registration through the sole trusted real-origin path."""
+        if not email:
+            raise ValueError("Une adresse e-mail est obligatoire.")
+        if extra_fields.get("is_demo", False):
+            raise ValueError("Un compte de démonstration ne peut pas être créé comme réel.")
+        extra_fields.pop("data_provenance", None)
+        extra_fields.setdefault("is_staff", False)
+        extra_fields.setdefault("is_superuser", False)
+        user = self.model(email=self.normalize_email(email), **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db, _provenance_authority=_REAL_USER_CREATION_TOKEN)
+        return user
+
+    def create_demo_user(self, email, password=None, **extra_fields):
+        extra_fields["is_demo"] = True
+        extra_fields.pop("data_provenance", None)
+        return self.create_user(email=email, password=password, **extra_fields)
+
     def create_superuser(self, email, password=None, **extra_fields):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
@@ -27,7 +47,7 @@ class UtilisateurManager(BaseUserManager):
             raise ValueError("Un superutilisateur doit avoir is_staff et is_superuser à True.")
         return self._create_user(email, password, **extra_fields)
 
-class Utilisateur(AbstractUser):
+class Utilisateur(AbstractUser, ProvenanceTrackedModel):
     class Role(models.TextChoices):
         UTILISATEUR = "utilisateur", "Utilisateur"
         CITOYEN = "citoyen", "Citoyen"
@@ -54,6 +74,7 @@ class Utilisateur(AbstractUser):
     date_validation = models.DateField(null=True, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.UTILISATEUR)
     points = models.PositiveIntegerField(default=0)
+    is_demo = models.BooleanField(default=False, editable=False, db_index=True)
 
     # Anti-bruteforce : échecs consécutifs et fin du verrouillage temporaire.
     echecs_connexion = models.PositiveSmallIntegerField(default=0)
@@ -68,6 +89,9 @@ class Utilisateur(AbstractUser):
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]
     objects = UtilisateurManager()
+
+    def infer_data_provenance(self):
+        return DataProvenance.DEMO if self.is_demo else DataProvenance.UNKNOWN
 
     @property
     def est_admin(self):

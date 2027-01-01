@@ -1,6 +1,7 @@
 from django.db import models
+from api.components.provenance import ProvenanceTrackedModel
 
-class Campagne(models.Model):
+class Campagne(ProvenanceTrackedModel):
     class Statut(models.TextChoices):
         BROUILLON = "brouillon", "Brouillon"
         EN_COURS = "en_cours", "En cours"
@@ -27,9 +28,13 @@ class Campagne(models.Model):
 
     cree_le = models.DateTimeField(auto_now_add=True)
     modifie_le = models.DateTimeField(auto_now=True)
+    date_publication = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
 
     class Meta:
         ordering = ["-cree_le"]
+
+    def provenance_sources(self):
+        return (self.organisateur,)
 
     def __str__(self):
         return self.titre

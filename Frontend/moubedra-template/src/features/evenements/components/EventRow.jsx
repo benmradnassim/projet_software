@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CalendarDays, MapPin, Pencil, QrCode, Trash2, Users } from "lucide-react";
+import { CalendarCheck, CalendarDays, MapPin, Pencil, QrCode, Trash2, Users } from "lucide-react";
 import { Badge, Button, ProgressBar } from "../../../design/components";
 import { percent } from "../../../lib/format";
 
@@ -98,6 +98,7 @@ export default function EventRow({
           {isOwner && (
             <>
               <Button size="sm" variant="ghost" icon={Pencil} onClick={() => onEdit?.(e)}>Modifier</Button>
+              <Button size="sm" variant="ghost" icon={CalendarCheck} to={`/organisateur/evenements/${e.id}/pointage`}>Pointage</Button>
               <Button size="sm" variant="ghost" icon={Trash2} onClick={() => onDelete?.(e)}>Supprimer</Button>
               <Button size="sm" variant="navy" onClick={() => onManage?.(e)}>
                 {pendingCount > 0 ? `Demandes (${pendingCount})` : "Gérer les participations"}

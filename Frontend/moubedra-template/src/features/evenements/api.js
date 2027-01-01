@@ -248,12 +248,7 @@ export async function verifyParticipationQr(code_qr) {
       message: `Présence confirmée pour ${p.utilisateur_nom}`,
     };
   }
-  try {
-    return await api.post("/participations/evenements/verify-qr/", { code_qr });
-  } catch (error) {
-    if (error.status !== 404) throw error;
-    return verifyParticipationQrCampagne(code_qr);
-  }
+  return api.post("/participation-intelligente/verify-qr/", { code_qr });
 }
 
 export async function listPresenceHistory(params = {}) {

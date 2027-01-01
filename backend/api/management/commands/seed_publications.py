@@ -92,7 +92,7 @@ class Command(BaseCommand):
         comptes = {u.email: u for u in Utilisateur.objects.all()}
         for email, (prenom, nom, role, ville, organisation) in NOUVEAUX_COMPTES.items():
             if email not in comptes:
-                user = Utilisateur.objects.create_user(
+                user = Utilisateur.objects.create_demo_user(
                     email=email, password=MDP_DEMO, first_name=prenom, prenom=prenom, last_name=nom,
                     role=role, ville=ville, nom_organisation=organisation,
                 )

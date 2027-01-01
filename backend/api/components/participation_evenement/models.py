@@ -2,9 +2,10 @@ import uuid
 
 from django.core.validators import RegexValidator
 from django.db import models
+from api.components.provenance import ProvenanceTrackedModel
 
 
-class DemandeParticipationEvenement(models.Model):
+class DemandeParticipationEvenement(ProvenanceTrackedModel):
     class Statut(models.TextChoices):
         EN_ATTENTE = "en_attente", "En attente"
         ACCEPTEE = "acceptee", "Acceptée"
@@ -32,6 +33,7 @@ class DemandeParticipationEvenement(models.Model):
     )
     adresse = models.CharField(max_length=255, blank=True, default="")
     statut = models.CharField(max_length=12, choices=Statut.choices, default=Statut.EN_ATTENTE)
+    date_traitement = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
     code_qr = models.UUIDField(null=True, blank=True, default=None, unique=True, editable=False)
     date_arrivee = models.DateTimeField(null=True, blank=True)
     points_attribues = models.BooleanField(default=False, editable=False)
@@ -43,3 +45,6 @@ class DemandeParticipationEvenement(models.Model):
                 name="unique_participation_evenement",
             )
         ]
+
+    def provenance_sources(self):
+        return (self.utilisateur, self.evenement)

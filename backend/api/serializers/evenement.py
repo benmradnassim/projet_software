@@ -12,7 +12,12 @@ class EvenementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Evenement
         fields = "__all__"
-        read_only_fields = ["id", "organisateur"]
+        read_only_fields = [
+            "id",
+            "organisateur",
+            "date_publication",
+            "modifie_le",
+        ]
 
     def get_organisateur_nom(self, obj):
         org = getattr(obj, "organisateur", None)

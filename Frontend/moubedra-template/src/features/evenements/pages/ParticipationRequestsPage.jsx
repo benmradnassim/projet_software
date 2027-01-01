@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, CameraOff, Check, CheckCheck, Clock3, QrCode, X } from 'lucide-react';
+import { Camera, CameraOff, Check, CheckCheck, Clock3, QrCode, ShieldAlert, X } from 'lucide-react';
 import { Avatar, Badge, Button, DataTable, EmptyState, Input, PageHeader, Panel, Select, SkeletonList, confetti, useToast } from '../../../design/components';
 import { useApi } from '../../../lib/useApi';
 import { deciderDemande, listDemandesRecues, listPresenceHistory, verifyParticipationQr } from '../api';
@@ -179,6 +179,7 @@ export default function ParticipationRequestsPage() {
         actions={
           <>
             {eventFilter && <Button variant="ghost" size="sm" to="/organisateur/demandes">Toutes les demandes</Button>}
+            <Button variant="ghost" size="sm" icon={ShieldAlert} to="/organisateur/securite-qr">Sécurité QR</Button>
             <Button variant="navy" size="sm" icon={CheckCheck} onClick={acceptAll} disabled={!demandesEnAttente.length}>
               Tout accepter ({demandesEnAttente.length})
             </Button>

@@ -137,6 +137,7 @@ class CampagnesTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
         c.refresh_from_db()
         self.assertEqual(c.statut, Campagne.Statut.EN_COURS)
+        self.assertIsNotNone(c.date_publication)
         self.assertEqual(self.client.post(f"{URL}{c.id}/publier/").status_code, status.HTTP_400_BAD_REQUEST)
         r = self.client.post(f"{URL}{c.id}/cloturer/")
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)

@@ -21,6 +21,7 @@ class CampagneSerializer(serializers.ModelSerializer):
             "statut",
             "cree_le",
             "modifie_le",
+            "date_publication",
             "photo",
         ]
 

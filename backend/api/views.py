@@ -17,4 +17,27 @@ from .components.participation_campagne.views import DemandeParticipationCampagn
 from .components.participation_evenement.views import DemandeParticipationEvenementViewSet
 from .components.demande_organisateur.views import DemandeOrganisateurViewSet
 from .components.signalement.views import SignalementViewSet
+from .components.recommandation.views import (
+    RecommendationFeedbackView,
+    RecommendationImpressionsView,
+    RecommendationInterestsView,
+    RecommendationsView,
+)
+from .components.participation_intelligente.views import (
+    AttendanceDatasetStatusView,
+    AttendanceDecisionCorrectionViewSet,
+    EventAttendanceViewSet,
+    QRValidationAttemptViewSet,
+    VerifyParticipationQRView,
+)
+from .components.participation_intelligente.ml_views import (
+    AttendancePredictionView,
+    CapacityForecastView,
+    QrMlAlertsView,
+    QRBehaviorReviewView,
+    QRObservationGroupsView,
+    QRObservationGroupReviewView,
+    SmartParticipationOverviewView,
+)
+from .components.participation_intelligente.demo_views import SyntheticDemoOverviewView
 from .views_common import ConnexionView, health, register

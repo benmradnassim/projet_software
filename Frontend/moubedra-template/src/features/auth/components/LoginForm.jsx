@@ -98,7 +98,7 @@ export default function LoginForm() {
     if (next.password) return passRef.current?.focus();
     setStatus('loading');
     try {
-      // TODO(API): POST /api/auth/connexion/ — voir app/AuthContext.jsx et features/auth/api.js
+      // POST /api/auth/connexion/ — voir app/AuthContext.jsx et features/auth/api.js
       const res = await login({ email: em, password: pw });
       if (res?.deuxFacteurs) {
         setStatus('idle');

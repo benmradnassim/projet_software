@@ -22,5 +22,5 @@ from .like import LikeSerializer
 from .don import DonSerializer
 from .participation_campagne import DemandeParticipationCampagneSerializer
 from .participation_evenement import DemandeParticipationEvenementSerializer
-from .demande_organisateur import DemandeOrganisateurSerializer
+from .demande_organisateur import DemandeOrganisateurAdminSerializer, DemandeOrganisateurSerializer, TraitementDemandeSerializer
 from .signalement import SignalementSerializer

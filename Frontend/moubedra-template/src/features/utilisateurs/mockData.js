@@ -19,14 +19,53 @@ export const UTILISATEURS = [
 
 export const RESUME_UTILISATEURS = { total: 1284, nouveaux_semaine: 12 };
 
-/** Demandes organisateur en attente. verifications : [e-mail vérifié, pas de doublon, justificatif] */
-export const DEMANDES_ORGANISATEUR = [
-  { id: 1, utilisateur: 16, utilisateur_nom: 'Karim Trabelsi', couleur: '#2f6f86', nom_structure: 'Association Sabil Ettadhamon', ville: 'Tozeur', motif: 'Distribution de repas pendant le Ramadan et soutien scolaire depuis 2018, 35 bénévoles réguliers.', date_demande: 'il y a 1 j', statut: 'en_attente', verifications: [true, true, false] },
-  { id: 2, utilisateur: 17, utilisateur_nom: 'Hela Ben Salem', couleur: '#6b4f9a', nom_structure: 'Club Environnement Bizerte', ville: 'Bizerte', motif: 'Nettoyage des plages et ateliers de recyclage dans 6 écoles. Récépissé de 2021 joint.', date_demande: 'il y a 2 j', statut: 'en_attente', verifications: [true, true, true] },
-  { id: 3, utilisateur: 18, utilisateur_nom: 'Mehdi Zouari', couleur: '#c98a3a', nom_structure: '', ville: 'Sfax', motif: 'Je veux aider les gens de mon quartier.', date_demande: 'il y a 3 j', statut: 'en_attente', verifications: [true, false, false] },
-];
+/** Une vérification de l'analyse IA (voir backend/api/components/demande_organisateur/analyse.py). ok : true | false | null (non vérifiable). */
+const v = (cle, libelle, ok, poids, detail = '') => ({ cle, libelle, ok, poids, detail });
 
-export const VERIFICATIONS = ['Adresse e-mail vérifiée', 'Aucun doublon de structure', 'Justificatif (récépissé / JORT) fourni'];
+/** Demandes organisateur vues par l'admin (GET /api/demandes-organisateur/), avec l'analyse IA. */
+export const DEMANDES_ORGANISATEUR = [
+  {
+    id: 2, nom_structure: 'Club Environnement Bizerte', statut: 'en_attente', statut_label: 'En attente', date_demande: '2026-12-26T10:12:00+01:00', message_admin: '', a_justificatif: true, justificatif_nom: 'recepisse.png', traite_par_nom: null,
+    motif: 'Nettoyage des plages et ateliers de recyclage dans 6 écoles de Bizerte depuis 2019, avec 25 bénévoles réguliers. Récépissé de 2021 joint.',
+    utilisateur: { id: 17, email: 'hela.bensalem@example.tn', nom_complet: 'Hela Ben Salem', ville: 'Bizerte', date_inscription: '2026-03-02T10:00:00+01:00', totp_actif: true },
+    score_ia: 100,
+    analyse: {
+      score: 100, recommandation: 'valider', similaires: [],
+      verifications: [
+        v('justificatif', 'Justificatif fourni', true, 15), v('document', 'Document officiel reconnu', true, 10, 'Récépissé de déclaration'),
+        v('nom_document', 'Le nom de la structure figure sur le justificatif', true, 20, 'Ressemblance 100 %'), v('presentation', 'Présentation précise', true, 25),
+        v('imitation', 'Nom unique (pas d’imitation ni de doublon)', true, 20), v('anciennete', 'Compte créé depuis plus de 7 jours', true, 5, '299 jour(s)'),
+        v('connexions', 'Aucune connexion suspecte ces 30 jours', true, 5),
+      ],
+      presentation: { score: 1, points_forts: ['Actions concrètes décrites', 'Chiffres précis (bénévoles, familles…)', 'Ancienneté indiquée', 'Lieu d’action précisé', 'Présentation détaillée'], manques: [] },
+      justificatif: { fourni: true, methode: 'ocr', texte_extrait: 'REPUBLIQUE TUNISIENNE Gouvernorat de Bizerte RECEPISSE DE DECLARATION D’ASSOCIATION Association Club Environnement Bizerte Décret-loi n° 2011-88 du 24/09/2011 Bizerte, le 12/03/2021', elements: { type_document: 'Récépissé de déclaration', parle_association: true, nom_trouve: true, ressemblance_nom: 1, dates: ['24/09/2011', '12/03/2021'] } },
+    },
+  },
+  {
+    id: 1, nom_structure: 'Croissant Rouge Tunisienne', statut: 'en_attente', statut_label: 'En attente', date_demande: '2026-12-27T18:40:00+01:00', message_admin: '', a_justificatif: false, justificatif_nom: null, traite_par_nom: null,
+    motif: 'Collecte de dons et distribution de colis pour les familles de Tozeur, nous avons besoin de vos dons rapidement.',
+    utilisateur: { id: 16, email: 'contact@crt-dons.biz', nom_complet: 'Karim T.', ville: 'Tozeur', date_inscription: '2026-12-25T09:00:00+01:00', totp_actif: false },
+    score_ia: 36,
+    analyse: {
+      score: 36, recommandation: 'prudence',
+      similaires: [{ nom: 'Croissant-Rouge Tunisien', type: 'organisation validée', ressemblance: 1, identique: true }],
+      verifications: [
+        v('justificatif', 'Justificatif fourni', false, 15), v('presentation', 'Présentation précise', true, 25, 'Date de création non indiquée, Présentation courte'),
+        v('imitation', 'Nom unique (pas d’imitation ni de doublon)', false, 20, 'Proche de « Croissant-Rouge Tunisien » (organisation validée, 100 %)'),
+        v('anciennete', 'Compte créé depuis plus de 7 jours', false, 5, '3 jour(s)'), v('connexions', 'Aucune connexion suspecte ces 30 jours', false, 5, '2 connexion(s) suspecte(s)'),
+      ],
+      presentation: { score: 0.6, points_forts: ['Actions concrètes décrites', 'Lieu d’action précisé', 'Chiffres précis (bénévoles, familles…)'], manques: ['Date de création non indiquée', 'Présentation courte'] },
+      justificatif: { fourni: false, methode: null, texte_extrait: '', elements: null },
+    },
+  },
+  {
+    id: 3, nom_structure: '', statut: 'en_attente', statut_label: 'En attente', date_demande: '2026-12-25T08:05:00+01:00', message_admin: '', a_justificatif: false, justificatif_nom: null, traite_par_nom: null,
+    motif: 'Je veux aider les gens de mon quartier, c’est important pour moi et pour ma famille.',
+    utilisateur: { id: 18, email: 'mehdi.zouari@example.tn', nom_complet: 'Mehdi Zouari', ville: 'Sfax', date_inscription: '2026-09-12T10:00:00+01:00', totp_actif: false },
+    score_ia: null,
+    analyse: null,
+  },
+];
 
 /** Tableau de bord citoyen (UI : agrégats). */
 export const TABLEAU_DE_BORD = {
@@ -61,6 +100,7 @@ export const PREFERENCES = {
     { cle: 'profil_fil', libelle: 'Profil visible dans le fil', actif: true },
   ],
 };
+
 /** Journal des connexions (GET /api/utilisateurs/moi/connexions/) : dates relatives à maintenant. */
 const ilYa = (heures) => new Date(Date.now() - heures * 3600 * 1000).toISOString();
 export const CONNEXIONS = [

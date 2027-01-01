@@ -340,3 +340,21 @@ class StatutTests(APITestCase):
         self.assertEqual(self.changer(self.cible.pk, "desactive").status_code, status.HTTP_403_FORBIDDEN)
         self.cible.refresh_from_db()
         self.assertEqual(self.cible.statut, Utilisateur.Statut.ACTIF)
+
+
+class NouveauxInscritsTests(APITestCase):
+    """Filtre `date_inscription__gte` : « nouveaux cette semaine » sur la page admin."""
+
+    def test_filtre_date_inscription(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        admin = Utilisateur.objects.create_user(email="admin-filtre@example.tn", password="x-Solide-2026", role=Utilisateur.Role.ADMIN)
+        ancien = Utilisateur.objects.create_user(email="ancien@example.tn", password="x-Solide-2026")
+        Utilisateur.objects.filter(pk=ancien.pk).update(date_inscription=timezone.now() - timedelta(days=30))
+        self.client.force_authenticate(admin)
+        depuis = (timezone.now() - timedelta(days=7)).isoformat()
+        emails = {u["email"] for u in self.client.get("/api/utilisateurs/", {"date_inscription__gte": depuis}).data["results"]}
+        self.assertIn("admin-filtre@example.tn", emails)
+        self.assertNotIn("ancien@example.tn", emails)

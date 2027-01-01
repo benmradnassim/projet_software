@@ -78,8 +78,16 @@ export default function SignupForm({ acct, setAcct }) {
     if (Object.keys(e).length) return;
     setCreating(true);
     try {
-      // TODO(API): POST /api/auth/inscription/ (+ POST /api/demandes-organisateur/ pour une association) — voir features/auth/api.js
-      await inscription({ email: f.email, password: f.password, nom: f.nom, prenom: f.prenom, telephone: f.tel ? `+216 ${f.tel}` : '', ville: f.ville });
+      // POST /api/auth/inscription/ ; pour une association, la demande organisateur est créée en même temps (analysée par l'IA).
+      await inscription({
+        email: f.email,
+        password: f.password,
+        nom: f.nom,
+        prenom: f.prenom,
+        telephone: f.tel ? `+216 ${f.tel}` : '',
+        ville: f.ville,
+        ...(asso ? { nom_structure: f.org.trim(), motif_organisateur: f.motif.trim() } : {}),
+      });
       if (isDemo) {
         const nom_complet = `${f.prenom.trim()} ${f.nom.trim()}`;
         loginDemo('citoyen', { prenom: f.prenom.trim(), first_name: f.prenom.trim(), nom: f.nom.trim(), last_name: f.nom.trim(), nom_complet, email: f.email, ville: f.ville, sous_titre: `Citoyen·ne · ${f.ville}` });

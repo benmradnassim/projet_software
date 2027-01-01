@@ -127,5 +127,15 @@ CONNEXION_CODE_EMAIL_DUREE = 10 * 60
 # Durée de conservation du journal des connexions (adresses IP comprises).
 CONNEXION_JOURNAL_JOURS = int(os.getenv("CONNEXION_JOURNAL_JOURS", "90"))
 
+# --- Demandes organisateur (api/components/demande_organisateur) --------------
+# Justificatifs : hors de MEDIA_ROOT (servi publiquement), lisibles seulement via l'API.
+STOCKAGE_PRIVE_ROOT = Path(os.getenv("STOCKAGE_PRIVE_ROOT", BASE_DIR / "prive"))
+DEMANDE_JUSTIFICATIF_MAX_MO = 5
+# Analyse IA (analyse.py) : modèle Hugging Face d'embeddings multilingue (noms et présentations).
+DEMANDE_MODELE_EMBEDDINGS = os.getenv("DEMANDE_MODELE_EMBEDDINGS", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+DEMANDE_OCR_PAGES_MAX = 3
+# True : l'analyse est calculée pendant la requête (tests) ; False : dans un fil séparé.
+DEMANDE_ANALYSE_SYNCHRONE = False
+
 # Limite les envois d'e-mails publics (mot de passe oublié, renvoi du lien) par adresse IP.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"auth_email": os.getenv("THROTTLE_AUTH_EMAIL", "10/hour")}

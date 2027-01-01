@@ -35,3 +35,26 @@
 .cnx-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--navy); }
 .cnx-motifs { color: var(--no-fg); font-weight: 600; }
 .cnx-compte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+
+/* demandes organisateur : justificatif et analyse IA */
+.droparea.on { border-color: var(--navy); background: #eef2f8; }
+.check-row .nab { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--soft-2); color: var(--muted); }
+.ia-boite { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; background: linear-gradient(180deg, #f8faff, #fff); }
+.ia-attente { display: flex; align-items: center; gap: 10px; color: var(--navy); }
+.ia-attente span { flex: 1; }
+.ia-tete { display: flex; align-items: center; gap: 14px; }
+.ia-tete .eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.ia-jauge { --p: 0; --c: var(--navy); width: 72px; height: 72px; border-radius: 50%; flex: none; display: grid; place-content: center; text-align: center; background: radial-gradient(closest-side, #fff 78%, transparent 79%), conic-gradient(var(--c) calc(var(--p) * 1%), var(--line) 0); animation: scale-in .45s var(--out); }
+.ia-jauge b { font: 800 22px var(--display); color: var(--navy); line-height: 1; }
+.ia-jauge small { font-size: 11px; color: var(--muted); }
+.ia-verifs { margin: 12px 0 0; padding: 0; list-style: none; }
+.ia-ocr { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.ia-ocr summary { cursor: pointer; font-weight: 600; color: var(--navy); display: flex; align-items: center; gap: 6px; }
+.ia-ocr dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0 0; font-size: 14px; }
+.ia-ocr dt { color: var(--muted); }
+.ia-ocr dd { margin: 0; }
+.ia-texte { margin-top: 8px; font: 13px/1.5 ui-monospace, Consolas, monospace; background: #f7f8f5; border-radius: 10px; padding: 10px 12px; max-height: 160px; overflow: auto; white-space: pre-wrap; }
+.ia-pastille { display: inline-flex; align-items: center; gap: 3px; font: 700 12px var(--body); padding: 2px 8px; border-radius: 999px; }
+.ia-pastille.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.ia-pastille.wait { background: #fdf0e1; color: #a35d12; }
+.ia-pastille.no { background: var(--no-bg); color: var(--no-fg); }

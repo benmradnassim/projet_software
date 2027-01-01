@@ -41,7 +41,8 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Utilisateur.objects.all().order_by("id")
     serializer_class = UtilisateurSerializer
     permission_classes = [permissions.IsAuthenticated, IsAdminRole]
-    filterset_fields = ["role", "statut"]
+    # `date_inscription__gte` : « nouveaux cette semaine » sur la page admin.
+    filterset_fields = {"role": ["exact"], "statut": ["exact"], "date_inscription": ["gte"]}
     search_fields = ["email", "first_name", "last_name", "prenom"]
     ordering_fields = ["date_inscription", "email", "last_name"]
 

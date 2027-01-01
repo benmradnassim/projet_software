@@ -1,13 +1,14 @@
 from django.contrib.auth.models import update_last_login
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import exceptions, serializers
 from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
 from api.components.utilisateur import detection, securite
-from api.models import DemandeParticipationCampagne, DemandeParticipationEvenement, JournalConnexion, Utilisateur
+from api.models import DemandeOrganisateur, DemandeParticipationCampagne, DemandeParticipationEvenement, JournalConnexion, Utilisateur
 
 EMAIL_DEJA_UTILISE = "Adresse e-mail déjà utilisée"
 
@@ -34,18 +35,34 @@ class UtilisateurSerializer(serializers.ModelSerializer):
 
 
 class InscriptionSerializer(serializers.ModelSerializer):
-    """US-UTIL-01 : création de compte par un visiteur."""
+    """
+    US-UTIL-01 : création de compte par un visiteur.
+    Compte « Association » : `nom_structure` et `motif_organisateur` (facultatifs, ensemble) créent en plus
+    la demande organisateur, analysée par l'IA comme une demande déposée depuis l'espace citoyen.
+    """
 
     email = serializers.EmailField(validators=[email_unique()])
     password = serializers.CharField(write_only=True, validators=[validate_password], style={"input_type": "password"})
     nom = serializers.CharField(source="last_name", max_length=150)
     prenom = serializers.CharField(max_length=100)
     telephone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    nom_structure = serializers.CharField(max_length=200, required=False, allow_blank=True, write_only=True)
+    motif_organisateur = serializers.CharField(max_length=2000, required=False, allow_blank=True, write_only=True)
 
     class Meta:
         model = Utilisateur
-        fields = ["id", "email", "password", "nom", "prenom", "telephone", "ville"]
+        fields = ["id", "email", "password", "nom", "prenom", "telephone", "ville", "nom_structure", "motif_organisateur"]
         read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        nom, motif = attrs.get("nom_structure", "").strip(), attrs.get("motif_organisateur", "").strip()
+        if nom or motif:
+            if not nom:
+                raise serializers.ValidationError({"nom_structure": "Entrez le nom de votre association."})
+            if len(motif) < 40:
+                raise serializers.ValidationError({"motif_organisateur": "Présentez votre association en 40 caractères minimum."})
+        attrs["nom_structure"], attrs["motif_organisateur"] = nom, motif
+        return attrs
 
     def validate_email(self, value):
         return Utilisateur.objects.normalize_email(value).lower()
@@ -53,10 +70,18 @@ class InscriptionSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         # Rôle et statut imposés côté serveur, quelles que soient les données envoyées.
         # Le compte reste « En attente » tant que le lien reçu par e-mail n'a pas été cliqué.
+        from api.components.demande_organisateur.analyse import lancer_analyse
+
+        nom_structure = validated_data.pop("nom_structure", "")
+        motif = validated_data.pop("motif_organisateur", "")
         validated_data["first_name"] = validated_data["prenom"]
-        return Utilisateur.objects.create_user(
-            **validated_data, role=Utilisateur.Role.CITOYEN, statut=Utilisateur.Statut.EN_ATTENTE
-        )
+        with transaction.atomic():
+            user = Utilisateur.objects.create_user(
+                **validated_data, role=Utilisateur.Role.CITOYEN, statut=Utilisateur.Statut.EN_ATTENTE
+            )
+            if nom_structure:
+                lancer_analyse(DemandeOrganisateur.objects.create(utilisateur=user, nom_structure=nom_structure, motif=motif))
+        return user
 
 
 class ProfilSerializer(UtilisateurSerializer):

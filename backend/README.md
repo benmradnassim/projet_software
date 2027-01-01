@@ -58,6 +58,16 @@ Les routes CRUD sont disponibles sous `/api/` : `campagnes`, `evenements`, `publ
 
 Les rôles et permissions sont vérifiés côté API : seuls les organisateurs gèrent leurs campagnes et événements, les citoyens ne voient que leurs dons et participations, et le traitement des signalements ou demandes d'organisateur est réservé aux administrateurs. Le navigateur ne doit jamais décider seul de ces permissions. Les participations en attente sont modifiables; une participation annulée peut être soumise à nouveau. Les actions dédiées sont `POST /api/participations/campagnes/{id}/traiter/`, `POST /api/participations/evenements/{id}/traiter/`, `POST /api/participations/campagnes/{id}/annuler/`, `POST /api/participations/evenements/{id}/annuler/`, `POST /api/demandes-organisateur/{id}/traiter/`, `POST /api/signalements/{id}/traiter/` et `POST /api/dons/{id}/verifier/`. Le traitement de don met à jour le montant collecté de la campagne une seule fois par confirmation.
 
+Demandes organisateur (`api/components/demande_organisateur`) :
+
+- `POST /api/demandes-organisateur/` (citoyen, multipart) : `nom_structure`, `motif` (40 caractères min.), `justificatif` facultatif (PDF, PNG, JPG ou WEBP, 5 Mo max). Une seule demande active par compte. À l'inscription, un compte « Association » peut envoyer `nom_structure` et `motif_organisateur` : la demande est créée en même temps.
+- `PATCH` / `DELETE /api/demandes-organisateur/{id}/` : le demandeur complète ou annule sa demande tant qu'elle est « en attente » ou « infos demandées » (elle repasse alors « en attente »).
+- `POST /api/demandes-organisateur/{id}/traiter/` (admin) : `decision` = `acceptee` | `refusee` | `infos` et `message` (obligatoire sauf pour accepter). Acceptée : le compte devient organisateur. Le demandeur reçoit un e-mail.
+- `GET /api/demandes-organisateur/{id}/justificatif/` : le document, pour le demandeur et les admins. Les justificatifs sont rangés dans `STOCKAGE_PRIVE_ROOT` (`backend/prive/`), jamais sous `/media/`.
+- `POST /api/demandes-organisateur/{id}/analyser/` (admin) relance l'analyse IA ; `GET /api/demandes-organisateur/compteur/` (admin) donne `{ "en_attente": n }`.
+
+Analyse IA (`analyse.py`, en local, dans un fil séparé) : lecture du justificatif (texte du PDF avec pypdf, sinon OCR EasyOCR français/anglais puis arabe), recherche du type de document, du nom de la structure et des dates ; qualité de la présentation ; nom qui imite une organisation validée ou une autre demande (orthographe + sens avec le modèle Hugging Face `paraphrase-multilingual-MiniLM-L12-v2`) ; ancienneté du compte et connexions suspectes. Résultat : `score_ia` (0-100), `recommandation` (`valider`, `infos`, `prudence`) et les vérifications expliquées, visibles des admins seulement. Au premier lancement, EasyOCR télécharge ses modèles (environ 100 Mo).
+
 ### Pointage QR et historique des présences
 
 Une participation acceptée dispose d'un QR personnel récupérable uniquement par son participant :

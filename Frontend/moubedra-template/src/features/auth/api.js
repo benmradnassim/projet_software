@@ -35,11 +35,11 @@ export async function getProfil() {
  * POST /api/auth/inscription/ { email, password, nom, prenom, telephone, ville }
  *   -> { message, utilisateur } ; e-mail déjà utilisé : erreur 400 sur le champ `email`.
  * Voir backend/api/views_common.py (register) et InscriptionSerializer.
- * Le compte « Association » crée en plus une demande organisateur (POST /api/demandes-organisateur/).
+ * Compte « Association » : `nom_structure` et `motif_organisateur` créent en plus la demande organisateur (analysée par l'IA).
  */
 export function inscription(payload) {
   if (IS_DEMO) {
-    // TODO(API): remplacer par POST /api/auth/inscription/ — voir backend/api/views_common.py
+    // Démo : simule POST /api/auth/inscription/ (voir backend/api/views_common.py).
     if (payload.email?.toLowerCase() === EMAIL_EXISTANT) {
       return Promise.reject(new ApiError('Un compte existe déjà avec cet e-mail.', 400, { email: 'Un compte existe déjà avec cet e-mail.' }));
     }

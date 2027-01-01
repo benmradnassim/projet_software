@@ -7,18 +7,17 @@
  *   POST  /api/utilisateurs/moi/2fa/configurer|activer|desactiver/   double authentification (TOTP)
  *   GET   /api/utilisateurs/moi/connexions/      activité de connexion (score de risque IA)
  *   GET   /api/utilisateurs/connexions-suspectes/   connexions suspectes, tous comptes (admin)
+ *   /api/demandes-organisateur/ : dépôt (multipart), suivi, complément, annulation ; admin : traiter, analyse IA, justificatif
  *   GET   /api/utilisateurs/?role=&statut=&search=   liste admin (US-UTIL-16/17)
  *   POST  /api/utilisateurs/<id>/statut/         actif | suspendu | desactive (US-UTIL-18)
  * Avec VITE_DEMO=true, les mêmes fonctions renvoient les données fictives de mockData.js.
  */
-import { IS_DEMO, api, unwrapList } from '../../lib/api';
+import { API_URL, ApiError, IS_DEMO, api, getTokens, unwrapList } from '../../lib/api';
 import { mockError, mockResponse, nextId } from '../../lib/mock';
-import { CONNEXIONS, CONNEXIONS_SUSPECTES, DEMANDES_ORGANISATEUR, PREFERENCES, RESUME_UTILISATEURS, TABLEAU_DE_BORD, UTILISATEURS, VERIFICATIONS } from './mockData';
+import { CONNEXIONS, CONNEXIONS_SUSPECTES, DEMANDES_ORGANISATEUR, PREFERENCES, RESUME_UTILISATEURS, TABLEAU_DE_BORD, UTILISATEURS } from './mockData';
 
 let utilisateurs = [...UTILISATEURS];
 let demandes = [...DEMANDES_ORGANISATEUR];
-
-export const getVerifications = () => VERIFICATIONS;
 
 /** Statuts d'un compte (Utilisateur.Statut côté back). */
 export const STATUTS_COMPTE = {
@@ -84,11 +83,6 @@ export function desactiver2fa(payload) {
   return api.post('/utilisateurs/moi/2fa/desactiver/', payload);
 }
 
-export function getPreferences() {
-  // TODO(API): pas encore de champs de préférences côté back
-  return mockResponse(PREFERENCES, 50);
-}
-
 /* ---------- connexions suspectes (IA) ---------- */
 
 /**
@@ -106,11 +100,78 @@ export async function listConnexionsSuspectes(params = {}) {
   return unwrapList(await api.get('/utilisateurs/connexions-suspectes/', { params }));
 }
 
-/** Demande pour devenir organisateur. payload : { nom_structure, motif } */
-export function demanderOrganisateur({ nom_structure, motif }) {
-  // TODO(API): remplacer par POST /api/demandes-organisateur/ { motif } — voir backend/api/components/demande_organisateur
-  //   (le nom de la structure peut aller dans `nom_organisation` de l'utilisateur)
-  return mockResponse({ id: nextId(), motif, nom_structure, statut: 'en_attente', date_demande: new Date().toISOString() }, 900);
+export function getPreferences() {
+  // TODO(API): pas encore de champs de préférences côté back
+  return mockResponse(PREFERENCES, 50);
+}
+
+/* ---------- demandes organisateur (demandeur) ---------- */
+
+/** Statuts d'une demande (DemandeOrganisateur.Statut côté back) : [ton du badge, libellé]. */
+export const ETATS_DEMANDE = { en_attente: ['wait', 'À vérifier'], infos: ['info', 'Infos demandées'], acceptee: ['ok', 'Validée'], refusee: ['no', 'Refusée'] };
+
+/** Formats acceptés pour le justificatif (vérifiés aussi côté back, 5 Mo max). */
+export const JUSTIFICATIF_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp';
+export const JUSTIFICATIF_MAX_MO = 5;
+
+let maDemande = null; // démo
+
+const formulaire = ({ nom_structure, motif, justificatif }) => {
+  const form = new FormData();
+  if (nom_structure !== undefined) form.append('nom_structure', nom_structure);
+  if (motif !== undefined) form.append('motif', motif);
+  if (justificatif) form.append('justificatif', justificatif);
+  return form;
+};
+
+/** Ma dernière demande (active ou non), ou null. */
+export async function getMaDemande() {
+  if (IS_DEMO) return mockResponse(maDemande, 300);
+  return unwrapList(await api.get('/demandes-organisateur/'))[0] ?? null;
+}
+
+/** Dépose une demande : { nom_structure, motif, justificatif?: File }. Erreurs de validation : ApiError avec `fields`. */
+export function demanderOrganisateur(payload) {
+  if (IS_DEMO) {
+    maDemande = { id: nextId(), nom_structure: payload.nom_structure, motif: payload.motif, justificatif_nom: payload.justificatif?.name ?? null, statut: 'en_attente', statut_label: 'En attente', date_demande: new Date().toISOString(), message_admin: '' };
+    return mockResponse(maDemande, 900);
+  }
+  return api.post('/demandes-organisateur/', formulaire(payload));
+}
+
+/** Complète une demande active (après « Infos demandées » : elle repasse en attente). */
+export function completerDemande(id, payload) {
+  if (IS_DEMO) {
+    maDemande = { ...maDemande, ...payload, justificatif: undefined, justificatif_nom: payload.justificatif?.name ?? maDemande.justificatif_nom, statut: 'en_attente', statut_label: 'En attente' };
+    return mockResponse(maDemande, 700);
+  }
+  return api.patch(`/demandes-organisateur/${id}/`, formulaire(payload));
+}
+
+export function annulerDemande(id) {
+  if (IS_DEMO) {
+    maDemande = null;
+    return mockResponse(null, 300);
+  }
+  return api.delete(`/demandes-organisateur/${id}/`);
+}
+
+/**
+ * Ouvre le justificatif dans un nouvel onglet. Il n'a pas d'URL publique (document personnel) :
+ * on le télécharge avec le jeton de connexion puis on l'affiche depuis la mémoire du navigateur.
+ */
+export async function ouvrirJustificatif(id) {
+  if (IS_DEMO) throw new ApiError('Aperçu du justificatif indisponible en mode démo.', 400);
+  const onglet = window.open('', '_blank'); // ouvert tout de suite : sinon bloqué comme pop-up
+  const res = await fetch(`${API_URL}/demandes-organisateur/${id}/justificatif/`, { headers: { Authorization: `Bearer ${getTokens()?.access}` } });
+  if (!res.ok) {
+    onglet?.close();
+    throw new ApiError(res.status === 404 ? 'Justificatif introuvable.' : 'Impossible d’ouvrir le justificatif.', res.status);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  if (onglet) onglet.location.href = url;
+  else window.location.assign(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /* ---------- admin ---------- */
@@ -125,9 +186,12 @@ export async function listUtilisateurs(params = {}) {
 
 export async function getResumeUtilisateurs() {
   if (IS_DEMO) return mockResponse(RESUME_UTILISATEURS, 50);
-  const data = await api.get('/utilisateurs/');
-  // TODO(API): « nouveaux cette semaine » nécessite un filtre date_inscription côté back
-  return { total: data?.count ?? unwrapList(data).length, nouveaux_semaine: null };
+  const semaine = new Date(Date.now() - 7 * 86400 * 1000).toISOString();
+  const [tous, nouveaux] = await Promise.all([
+    api.get('/utilisateurs/'),
+    api.get('/utilisateurs/', { params: { date_inscription__gte: semaine } }),
+  ]);
+  return { total: tous?.count ?? unwrapList(tous).length, nouveaux_semaine: nouveaux?.count ?? null };
 }
 
 /**
@@ -143,15 +207,35 @@ export async function changerStatutUtilisateur(id, statut, confirmation = false)
   return { ...data, utilisateur: versUI(data.utilisateur) };
 }
 
-export function listDemandesOrganisateur() {
-  // TODO(API): remplacer par GET /api/demandes-organisateur/?statut=en_attente — voir backend/api/components/demande_organisateur
-  return mockResponse(demandes);
+/**
+ * Demandes organisateur vues par l'admin, avec l'analyse IA :
+ * { id, nom_structure, motif, statut, date_demande, message_admin, a_justificatif, justificatif_nom, traite_par_nom,
+ *   utilisateur: { id, email, nom_complet, ville, date_inscription, totp_actif },
+ *   score_ia, analyse: null (en cours) | { score, recommandation, verifications, presentation, similaires, justificatif } }
+ * params : { statut }
+ */
+export async function listDemandesOrganisateur(params = {}) {
+  if (IS_DEMO) return mockResponse(params.statut ? demandes.filter((d) => d.statut === params.statut) : demandes);
+  return unwrapList(await api.get('/demandes-organisateur/', { params }));
 }
 
-/** decision : 'acceptee' | 'refusee' | 'infos' ; message facultatif */
-export function traiterDemandeOrganisateur(id, decision, message = '') { // eslint-disable-line no-unused-vars
-  // TODO(API): remplacer par PATCH /api/demandes-organisateur/<id>/ { statut } — voir backend/api/components/demande_organisateur
-  //   (`statut` est en lecture seule : utiliser POST /api/demandes-organisateur/<id>/traiter/ annoncé dans backend/README.md)
-  demandes = demandes.map((d) => (d.id === id ? { ...d, statut: decision } : d));
-  return mockResponse({ id, statut: decision }, 300);
+export async function getDemandeOrganisateur(id) {
+  if (IS_DEMO) return mockResponse(demandes.find((d) => d.id === id), 100);
+  return api.get(`/demandes-organisateur/${id}/`);
+}
+
+/** decision : 'acceptee' | 'refusee' | 'infos' ; message obligatoire pour refuser ou demander des infos. -> { message, demande } */
+export async function traiterDemandeOrganisateur(id, decision, message = '') {
+  if (IS_DEMO) {
+    if (decision !== 'acceptee' && !message.trim()) return mockError('Expliquez votre décision au demandeur.', 400);
+    demandes = demandes.map((d) => (d.id === id ? { ...d, statut: decision, message_admin: message } : d));
+    return mockResponse({ message: 'ok', demande: demandes.find((d) => d.id === id) }, 300);
+  }
+  return api.post(`/demandes-organisateur/${id}/traiter/`, { decision, message });
+}
+
+/** Relance l'analyse IA ; la demande revient avec analyse = null (en cours). */
+export function relancerAnalyse(id) {
+  if (IS_DEMO) return mockResponse(demandes.find((d) => d.id === id), 300);
+  return api.post(`/demandes-organisateur/${id}/analyser/`);
 }

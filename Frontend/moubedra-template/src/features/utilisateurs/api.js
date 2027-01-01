@@ -5,13 +5,15 @@
  *   PATCH /api/utilisateurs/moi/                 profil (US-UTIL-04/05)
  *   POST  /api/utilisateurs/moi/mot-de-passe/    mot de passe (US-UTIL-06)
  *   POST  /api/utilisateurs/moi/2fa/configurer|activer|desactiver/   double authentification (TOTP)
+ *   GET   /api/utilisateurs/moi/connexions/      activité de connexion (score de risque IA)
+ *   GET   /api/utilisateurs/connexions-suspectes/   connexions suspectes, tous comptes (admin)
  *   GET   /api/utilisateurs/?role=&statut=&search=   liste admin (US-UTIL-16/17)
  *   POST  /api/utilisateurs/<id>/statut/         actif | suspendu | desactive (US-UTIL-18)
  * Avec VITE_DEMO=true, les mêmes fonctions renvoient les données fictives de mockData.js.
  */
 import { IS_DEMO, api, unwrapList } from '../../lib/api';
 import { mockError, mockResponse, nextId } from '../../lib/mock';
-import { DEMANDES_ORGANISATEUR, PREFERENCES, RESUME_UTILISATEURS, TABLEAU_DE_BORD, UTILISATEURS, VERIFICATIONS } from './mockData';
+import { CONNEXIONS, CONNEXIONS_SUSPECTES, DEMANDES_ORGANISATEUR, PREFERENCES, RESUME_UTILISATEURS, TABLEAU_DE_BORD, UTILISATEURS, VERIFICATIONS } from './mockData';
 
 let utilisateurs = [...UTILISATEURS];
 let demandes = [...DEMANDES_ORGANISATEUR];
@@ -85,6 +87,23 @@ export function desactiver2fa(payload) {
 export function getPreferences() {
   // TODO(API): pas encore de champs de préférences côté back
   return mockResponse(PREFERENCES, 50);
+}
+
+/* ---------- connexions suspectes (IA) ---------- */
+
+/**
+ * 20 dernières tentatives de connexion du compte courant :
+ * [{ id, date, ip, appareil, resultat, resultat_label, score_risque (0-1 ou null), suspecte, motifs: [] }]
+ */
+export function getMesConnexions() {
+  if (IS_DEMO) return mockResponse(CONNEXIONS);
+  return api.get('/utilisateurs/moi/connexions/');
+}
+
+/** Connexions jugées suspectes par l'IA, tous comptes confondus (admin) : mêmes champs + utilisateur { id, email, nom_complet, statut }. */
+export async function listConnexionsSuspectes(params = {}) {
+  if (IS_DEMO) return mockResponse(CONNEXIONS_SUSPECTES);
+  return unwrapList(await api.get('/utilisateurs/connexions-suspectes/', { params }));
 }
 
 /** Demande pour devenir organisateur. payload : { nom_structure, motif } */

@@ -91,3 +91,37 @@ class Utilisateur(AbstractUser):
 
     def __str__(self):
         return self.nom_complet
+
+
+class JournalConnexion(models.Model):
+    """
+    Une tentative de connexion sur un compte existant, avec son score de risque calculé par
+    `detection.py`. Sert d'historique au modèle IA (connexions habituelles du compte), à la page
+    « Activité de connexion » de l'utilisateur et à la liste des connexions suspectes de l'admin.
+    Les entrées de plus de CONNEXION_JOURNAL_JOURS jours sont supprimées automatiquement.
+    """
+
+    class Resultat(models.TextChoices):
+        REUSSIE = "reussie", "Réussie"
+        ECHEC_MOT_DE_PASSE = "echec_mot_de_passe", "Mot de passe incorrect"
+        ECHEC_CODE = "echec_code", "Code incorrect"
+        VERIFICATION = "verification", "Vérification demandée"
+
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name="connexions")
+    date = models.DateTimeField(default=timezone.now, db_index=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    reseau = models.CharField(max_length=64, blank=True)  # préfixe IP (/24 en IPv4, /48 en IPv6)
+    appareil = models.CharField(max_length=60, blank=True)  # ex. « Chrome · Windows »
+    user_agent = models.CharField(max_length=255, blank=True)
+    echecs_avant = models.PositiveSmallIntegerField(default=0)
+    resultat = models.CharField(max_length=20, choices=Resultat.choices)
+    score_risque = models.FloatField(null=True, blank=True)
+    suspecte = models.BooleanField(default=False, db_index=True)
+    motifs = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-date"]
+        verbose_name = "connexion"
+
+    def __str__(self):
+        return f"{self.utilisateur} · {self.get_resultat_display()} · {self.date:%d/%m/%Y %H:%M}"

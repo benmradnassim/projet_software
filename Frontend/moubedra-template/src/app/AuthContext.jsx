@@ -10,7 +10,8 @@ import { DEMO_USERS, connexion, connexion2fa, getProfil } from '../features/auth
  *
  * - VITE_DEMO=true  : aucune requête ; connexion démo par rôle (loginDemo / switchRole).
  * - VITE_DEMO=false : POST /api/auth/connexion/ (JWT) puis GET /api/utilisateurs/moi/.
- *   Si la double authentification est activée, `login` renvoie { deuxFacteurs: true, jeton_2fa }
+ *   Si un code est demandé, `login` renvoie { deuxFacteurs: true, jeton_2fa, methode } :
+ *   methode 'totp' (2FA activée) ou 'email' (connexion jugée inhabituelle : code reçu par e-mail).
  *   et la connexion se termine avec `login2fa({ jeton_2fa, code })`.
  */
 
@@ -97,13 +98,13 @@ export function AuthProvider({ children }) {
         return loginDemo(role);
       }
       const reponse = await connexion({ email, password });
-      if (reponse['2fa_requise']) return { deuxFacteurs: true, jeton_2fa: reponse.jeton_2fa };
+      if (reponse['2fa_requise']) return { deuxFacteurs: true, jeton_2fa: reponse.jeton_2fa, methode: reponse.methode || 'totp' };
       return ouvrirSession(reponse);
     },
     [loginDemo, ouvrirSession],
   );
 
-  /** Étape 2 de la connexion : code à 6 chiffres de l'application d'authentification. */
+  /** Étape 2 de la connexion : code à 6 chiffres (application d'authentification ou e-mail). */
   const login2fa = useCallback(async ({ jeton_2fa, code }) => ouvrirSession(await connexion2fa({ jeton_2fa, code })), [ouvrirSession]);
 
   const logout = useCallback(() => {

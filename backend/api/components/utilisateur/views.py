@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.views import TokenViewBase
 
-from api.models import Utilisateur
+from api.models import JournalConnexion, Utilisateur
 from api.permissions import IsAdminRole
 from api.serializers import (
     ChangementMotDePasseSerializer,
@@ -16,6 +16,8 @@ from api.serializers import (
     Connexion2faSerializer,
     DesactivationTotpSerializer,
     EmailSerializer,
+    JournalConnexionAdminSerializer,
+    JournalConnexionSerializer,
     ProfilSerializer,
     ReinitialisationMotDePasseSerializer,
     UtilisateurSerializer,
@@ -31,6 +33,8 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
     `moi/` : profil courant (US-UTIL-04, US-UTIL-05) ; `moi/mot-de-passe/` (US-UTIL-06).
     `{id}/statut/` : changement de statut par un admin (US-UTIL-18).
     `moi/2fa/configurer|activer|desactiver/` : double authentification TOTP.
+    `moi/connexions/` : activité de connexion du compte, avec le score de risque de chaque tentative.
+    `connexions-suspectes/` : connexions jugées suspectes par l'IA, tous comptes confondus (admin).
     Aucune suppression physique : la désactivation passe par le statut.
     """
 
@@ -81,6 +85,25 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
             {"message": messages[compte.statut], "utilisateur": UtilisateurSerializer(compte).data},
             status=status.HTTP_200_OK,
         )
+
+    # ------------------------------------------------------------------ connexions suspectes (IA)
+    @action(detail=False, methods=["get"], url_path="moi/connexions", permission_classes=[permissions.IsAuthenticated])
+    def mes_connexions(self, request):
+        """Les 20 dernières tentatives de connexion sur mon compte."""
+        connexions = JournalConnexion.objects.filter(utilisateur=request.user)[:20]
+        return Response(JournalConnexionSerializer(connexions, many=True).data)
+
+    @action(detail=False, methods=["get"], url_path="connexions-suspectes")
+    def connexions_suspectes(self, request):
+        """Connexions suspectes, les plus récentes d'abord (paginé). `?utilisateur=<id>` pour un seul compte."""
+        connexions = JournalConnexion.objects.filter(suspecte=True).select_related("utilisateur")
+        utilisateur = request.query_params.get("utilisateur")
+        if utilisateur:
+            if not utilisateur.isdigit():
+                raise ValidationError({"utilisateur": "Identifiant invalide."})
+            connexions = connexions.filter(utilisateur_id=utilisateur)
+        page = self.paginate_queryset(connexions)
+        return self.get_paginated_response(JournalConnexionAdminSerializer(page, many=True).data)
 
     # ------------------------------------------------------------------ double authentification
     @action(detail=False, methods=["post"], url_path="moi/2fa/configurer", permission_classes=[permissions.IsAuthenticated])

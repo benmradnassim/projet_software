@@ -61,3 +61,19 @@ export const PREFERENCES = {
     { cle: 'profil_fil', libelle: 'Profil visible dans le fil', actif: true },
   ],
 };
+/** Journal des connexions (GET /api/utilisateurs/moi/connexions/) : dates relatives à maintenant. */
+const ilYa = (heures) => new Date(Date.now() - heures * 3600 * 1000).toISOString();
+export const CONNEXIONS = [
+  { id: 6, date: ilYa(0.1), ip: '196.203.10.25', appareil: 'Chrome · Windows', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.04, suspecte: false, motifs: [] },
+  { id: 5, date: ilYa(26), ip: '41.226.7.80', appareil: 'Firefox · Linux', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.71, suspecte: true, motifs: ['Nouveau réseau', 'Nouvel appareil'] },
+  { id: 4, date: ilYa(27), ip: '102.157.3.14', appareil: 'Chrome · Android', resultat: 'echec_mot_de_passe', resultat_label: 'Mot de passe incorrect', score_risque: null, suspecte: false, motifs: [] },
+  { id: 3, date: ilYa(50), ip: '196.203.10.25', appareil: 'Chrome · Windows', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.08, suspecte: false, motifs: [] },
+  { id: 2, date: ilYa(98), ip: '196.203.10.31', appareil: 'Chrome · Windows', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.11, suspecte: false, motifs: [] },
+];
+
+/** Connexions suspectes vues par l'admin (GET /api/utilisateurs/connexions-suspectes/). */
+export const CONNEXIONS_SUSPECTES = [
+  { ...CONNEXIONS[1], utilisateur: { id: 1, email: 'nour.saada@example.tn', nom_complet: 'Nour Saada', statut: 'actif' } },
+  { id: 41, date: ilYa(3), ip: '185.220.101.4', appareil: 'Chrome · Linux', resultat: 'verification', resultat_label: 'Vérification demandée', score_risque: 0.86, suspecte: true, motifs: ['Nouveau réseau', 'Nouvel appareil', 'Plusieurs mots de passe incorrects juste avant'], utilisateur: { id: 7, email: 'contact@donrapide.biz', nom_complet: 'don_rapide_tn', statut: 'actif' } },
+  { id: 37, date: ilYa(30), ip: '196.203.10.25', appareil: 'Safari · iPhone', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.58, suspecte: true, motifs: ['Comportement inhabituel (modèle IA)'], utilisateur: { id: 4, email: 'yasmine.ayari@example.tn', nom_complet: 'Yasmine Ayari', statut: 'actif' } },
+];

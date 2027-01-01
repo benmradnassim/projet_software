@@ -8,6 +8,8 @@ from .utilisateur import (
     DesactivationTotpSerializer,
     EmailSerializer,
     InscriptionSerializer,
+    JournalConnexionAdminSerializer,
+    JournalConnexionSerializer,
     ProfilSerializer,
     ReinitialisationMotDePasseSerializer,
     VerificationEmailSerializer,

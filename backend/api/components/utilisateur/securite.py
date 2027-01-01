@@ -7,10 +7,14 @@ Logique de sécurité des comptes : jetons envoyés par e-mail, verrouillage ant
 - Vérification de l'e-mail : jeton signé (`django.core.signing`) qui contient l'id du compte et expire
   après VERIFICATION_EMAIL_DUREE secondes ; il ne sert qu'une fois car il exige le statut « En attente ».
 - 2FA : codes TOTP à 6 chiffres (RFC 6238), compatibles Google Authenticator, Microsoft Authenticator…
+- Connexion suspecte (score de risque de detection.py) : code à 6 chiffres envoyé par e-mail, ou alerte
+  après coup si la 2FA est déjà active.
 """
 import hmac
 import logging
+import secrets
 import time
+from dataclasses import dataclass
 from datetime import timedelta
 from html import escape
 
@@ -19,12 +23,13 @@ from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
 from django.core.mail import send_mail
+from django.utils.crypto import salted_hmac
 from django.db.models import F
 from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
-from .models import Utilisateur
+from .models import JournalConnexion, Utilisateur
 
 logger = logging.getLogger(__name__)
 
@@ -151,14 +156,120 @@ def verifier_code_totp(user, code):
     return False
 
 
-def jeton_deux_facteurs(user):
-    """Jeton intermédiaire remis après un mot de passe correct, à échanger contre les JWT avec le code."""
-    return signing.dumps({"uid": user.pk}, salt=SEL_DEUX_FACTEURS)
+METHODE_TOTP = "totp"
+METHODE_EMAIL = "email"
+SEL_CODE_EMAIL = "moubedra.code-connexion-email"
+
+
+def _empreinte_code(uid, code, nonce):
+    """Le jeton est lisible (signé, pas chiffré) : il ne contient que l'empreinte du code, jamais le code."""
+    return salted_hmac(SEL_CODE_EMAIL, f"{uid}:{code}:{nonce}").hexdigest()
+
+
+def jeton_deux_facteurs(user, methode=METHODE_TOTP, journal_id=None, code=None):
+    """
+    Jeton intermédiaire remis après un mot de passe correct, à échanger contre les JWT avec un code :
+    - METHODE_TOTP  : code de l'application d'authentification (2FA activée) ;
+    - METHODE_EMAIL : code envoyé par e-mail, demandé quand la connexion paraît suspecte (detection.py).
+    `journal_id` désigne l'entrée « Vérification demandée » du journal : la connexion la fait passer à
+    « Réussie », si bien que le jeton (et son code e-mail) ne resservent plus.
+    """
+    donnees = {"uid": user.pk, "m": methode, "j": journal_id}
+    if methode == METHODE_EMAIL:
+        donnees["n"] = secrets.token_hex(8)
+        donnees["h"] = _empreinte_code(user.pk, code, donnees["n"])
+    return signing.dumps(donnees, salt=SEL_DEUX_FACTEURS)
+
+
+@dataclass
+class EtapeDeuxFacteurs:
+    user: Utilisateur
+    methode: str
+    journal_id: int | None
+    donnees: dict
 
 
 def compte_depuis_jeton_deux_facteurs(jeton):
+    """Renvoie l'étape de connexion en cours (compte, méthode, entrée du journal), ou None si le jeton ne vaut plus."""
     try:
-        donnees = signing.loads(jeton, salt=SEL_DEUX_FACTEURS, max_age=settings.DEUX_FACTEURS_JETON_DUREE)
+        donnees = signing.loads(jeton, salt=SEL_DEUX_FACTEURS)
+        methode = donnees.get("m", METHODE_TOTP)
+        duree = settings.CONNEXION_CODE_EMAIL_DUREE if methode == METHODE_EMAIL else settings.DEUX_FACTEURS_JETON_DUREE
+        signing.loads(jeton, salt=SEL_DEUX_FACTEURS, max_age=duree)
     except signing.BadSignature:
         return None
-    return Utilisateur.objects.filter(pk=donnees.get("uid"), totp_actif=True).first()
+    comptes = Utilisateur.objects.filter(pk=donnees.get("uid"))
+    if methode == METHODE_TOTP:
+        comptes = comptes.filter(totp_actif=True)
+    user = comptes.first()
+    if user is None:
+        return None
+    en_attente = JournalConnexion.objects.filter(
+        pk=donnees.get("j"), utilisateur=user, resultat=JournalConnexion.Resultat.VERIFICATION
+    ).exists()
+    if not en_attente:
+        return None  # jeton déjà utilisé
+    return EtapeDeuxFacteurs(user, methode, donnees.get("j"), donnees)
+
+
+def verifier_code(etape, code):
+    """Vérifie le code de l'étape 2 selon la méthode du jeton."""
+    if etape.methode == METHODE_TOTP:
+        return verifier_code_totp(etape.user, code)
+    code = (code or "").replace(" ", "")
+    if len(code) != 6 or not code.isdigit():
+        return False
+    attendu = etape.donnees.get("h", "")
+    return hmac.compare_digest(_empreinte_code(etape.user.pk, code, etape.donnees.get("n", "")), attendu)
+
+
+# --------------------------------------------------------------------------- connexions suspectes
+def nouveau_code_email():
+    return f"{secrets.randbelow(10**6):06d}"
+
+
+def _description(contexte, motifs):
+    quand = timezone.localtime().strftime("%d/%m/%Y à %H:%M")
+    details = f"Le {quand}, appareil : {contexte.appareil or 'inconnu'}, adresse IP : {contexte.ip or 'inconnue'}."
+    if motifs:
+        details += f" Raisons : {', '.join(m.lower() for m in motifs)}."
+    return details
+
+
+def envoyer_code_connexion(user, code, contexte, motifs):
+    """Connexion inhabituelle sans 2FA : un code à usage unique est envoyé par e-mail."""
+    nom = user.prenom or user.first_name or ""
+    minutes = settings.CONNEXION_CODE_EMAIL_DUREE // 60
+    texte = (
+        f"Bonjour {nom},\n\nUne connexion inhabituelle à votre compte moubedra vient d'être tentée. "
+        f"{_description(contexte, motifs)}\n\nSi c'est bien vous, saisissez ce code pour terminer la connexion : {code}\n\n"
+        f"Il expire dans {minutes} minutes. Si ce n'est pas vous, votre mot de passe est connu d'une autre personne : "
+        "changez-le dès maintenant.\n\nL'équipe moubedra"
+    )
+    html = (
+        f"<p>Bonjour {escape(nom)},</p><p>Une connexion inhabituelle à votre compte moubedra vient d'être tentée. "
+        f"{escape(_description(contexte, motifs))}</p><p>Si c'est bien vous, saisissez ce code pour terminer la connexion :</p>"
+        f'<p style="font-size:28px;letter-spacing:6px;font-weight:bold;color:#1d3557">{code}</p>'
+        f'<p style="color:#666;font-size:13px">Il expire dans {minutes} minutes. Si ce n\'est pas vous, votre mot de passe '
+        "est connu d'une autre personne : changez-le dès maintenant.</p><p>L'équipe moubedra</p>"
+    )
+    try:
+        send_mail("Code de connexion — moubedra", texte, None, [user.email], html_message=html)
+    except Exception:
+        logger.exception("Échec de l'envoi du code de connexion à %s", user.email)
+
+
+def envoyer_alerte_connexion(user, entree):
+    """Connexion inhabituelle réussie avec la 2FA : l'utilisateur est prévenu après coup."""
+    nom = user.prenom or user.first_name or ""
+    quand = timezone.localtime(entree.date).strftime("%d/%m/%Y à %H:%M")
+    texte = (
+        f"Bonjour {nom},\n\nUne connexion inhabituelle à votre compte moubedra a eu lieu le {quand} "
+        f"(appareil : {entree.appareil or 'inconnu'}, adresse IP : {entree.ip or 'inconnue'}).\n\n"
+        "Si c'est vous, il n'y a rien à faire. Sinon, changez votre mot de passe et vérifiez "
+        "votre application d'authentification.\n\nL'équipe moubedra"
+    )
+    try:
+        send_mail("Nouvelle connexion inhabituelle — moubedra", texte, None, [user.email])
+    except Exception:
+        logger.exception("Échec de l'envoi de l'alerte de connexion à %s", user.email)

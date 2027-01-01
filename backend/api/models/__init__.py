@@ -1,4 +1,4 @@
-from api.components.utilisateur.models import Utilisateur, UtilisateurManager
+from api.components.utilisateur.models import JournalConnexion, Utilisateur, UtilisateurManager
 from api.components.campagne.models import Campagne
 from api.components.evenement.models import Evenement
 from api.components.publication.models import Publication

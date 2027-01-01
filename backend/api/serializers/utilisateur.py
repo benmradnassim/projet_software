@@ -6,8 +6,8 @@ from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
-from api.components.utilisateur import securite
-from api.models import DemandeParticipationCampagne, DemandeParticipationEvenement, Utilisateur
+from api.components.utilisateur import detection, securite
+from api.models import DemandeParticipationCampagne, DemandeParticipationEvenement, JournalConnexion, Utilisateur
 
 EMAIL_DEJA_UTILISE = "Adresse e-mail déjà utilisée"
 
@@ -180,7 +180,9 @@ class ConnexionSerializer(TokenObtainPairSerializer):
     Connexion JWT, étape 1 (e-mail + mot de passe).
     - 5 échecs consécutifs verrouillent le compte 15 minutes (anti-bruteforce) ;
     - seuls les comptes « Actif » se connectent (en attente de vérification, suspendu, désactivé : refus explicite) ;
-    - si la 2FA est activée, renvoie un jeton intermédiaire au lieu des JWT : voir Connexion2faSerializer.
+    - si la 2FA est activée, renvoie un jeton intermédiaire au lieu des JWT : voir Connexion2faSerializer ;
+    - chaque tentative reçoit un score de risque (detection.py). Connexion suspecte sans 2FA : un code est
+      envoyé par e-mail et la réponse est la même qu'avec la 2FA, avec `methode: "email"`.
     """
 
     messages_statut = {
@@ -198,8 +200,11 @@ class ConnexionSerializer(TokenObtainPairSerializer):
             raise _echec(IDENTIFIANTS_INCORRECTS, "identifiants_incorrects")
         if user.est_verrouille:
             raise _verrouille(user)
+        contexte = detection.contexte_de(self.context.get("request"))
         if not user.check_password(password):
-            if securite.enregistrer_echec(user):
+            verrouille = securite.enregistrer_echec(user)
+            detection.journaliser(user, contexte, JournalConnexion.Resultat.ECHEC_MOT_DE_PASSE)
+            if verrouille:
                 raise _verrouille(user)
             raise _echec(IDENTIFIANTS_INCORRECTS, "identifiants_incorrects")
         if user.statut != Utilisateur.Statut.ACTIF:
@@ -207,31 +212,58 @@ class ConnexionSerializer(TokenObtainPairSerializer):
             raise _echec(self.messages_statut[user.statut], code)
 
         self.user = user
-        if user.totp_actif:
+        analyse = detection.analyser(user, contexte)
+        if user.totp_actif or analyse.suspecte:
             # Le compteur d'échecs n'est remis à zéro qu'après le code : sinon, connaître le mot de passe
             # permettrait d'essayer les codes à 6 chiffres sans limite.
-            return {"2fa_requise": True, "jeton_2fa": securite.jeton_deux_facteurs(user)}
+            entree = detection.journaliser(user, contexte, JournalConnexion.Resultat.VERIFICATION, analyse)
+            if user.totp_actif:
+                jeton = securite.jeton_deux_facteurs(user, securite.METHODE_TOTP, entree.pk)
+            else:
+                code = securite.nouveau_code_email()
+                jeton = securite.jeton_deux_facteurs(user, securite.METHODE_EMAIL, entree.pk, code)
+                securite.envoyer_code_connexion(user, code, contexte, analyse.motifs)
+            methode = securite.METHODE_TOTP if user.totp_actif else securite.METHODE_EMAIL
+            return {"2fa_requise": True, "jeton_2fa": jeton, "methode": methode}
         securite.reinitialiser_echecs(user)
+        detection.journaliser(user, contexte, JournalConnexion.Resultat.REUSSIE, analyse)
         return _jetons(type(self), user)
 
 
 class Connexion2faSerializer(serializers.Serializer):
-    """Connexion, étape 2 : jeton intermédiaire + code de l'application d'authentification -> JWT."""
+    """
+    Connexion, étape 2 : jeton intermédiaire + code -> JWT.
+    Le code vient de l'application d'authentification (2FA) ou de l'e-mail envoyé pour une connexion suspecte.
+    """
 
     jeton_2fa = serializers.CharField()
     code = serializers.CharField(max_length=10)
 
     def validate(self, attrs):
-        user = securite.compte_depuis_jeton_deux_facteurs(attrs["jeton_2fa"])
-        if user is None or user.statut != Utilisateur.Statut.ACTIF:
+        etape = securite.compte_depuis_jeton_deux_facteurs(attrs["jeton_2fa"])
+        if etape is None or etape.user.statut != Utilisateur.Statut.ACTIF:
             raise _echec("Session de connexion expirée : saisissez à nouveau votre mot de passe.", "jeton_2fa_invalide")
+        user = etape.user
         if user.est_verrouille:
             raise _verrouille(user)
-        if not securite.verifier_code_totp(user, attrs["code"]):
-            if securite.enregistrer_echec(user):
+        if not securite.verifier_code(etape, attrs["code"]):
+            verrouille = securite.enregistrer_echec(user)
+            contexte = detection.contexte_de(self.context.get("request"))
+            detection.journaliser(user, contexte, JournalConnexion.Resultat.ECHEC_CODE)
+            if verrouille:
                 raise _verrouille(user)
             raise _echec("Code incorrect ou expiré.", "code_2fa_incorrect")
+        # Mise à jour conditionnelle et atomique : deux requêtes simultanées avec le même jeton
+        # ne peuvent pas réussir toutes les deux. La connexion rejoint aussi les habitudes du compte.
+        consomme = JournalConnexion.objects.filter(
+            pk=etape.journal_id, utilisateur=user, resultat=JournalConnexion.Resultat.VERIFICATION
+        ).update(resultat=JournalConnexion.Resultat.REUSSIE)
+        if not consomme:
+            raise _echec("Session de connexion expirée : saisissez à nouveau votre mot de passe.", "jeton_2fa_invalide")
         securite.reinitialiser_echecs(user)
+        entree = JournalConnexion.objects.get(pk=etape.journal_id)
+        if entree.suspecte and etape.methode == securite.METHODE_TOTP:
+            securite.envoyer_alerte_connexion(user, entree)
         return _jetons(ConnexionSerializer, user)
 
 
@@ -277,3 +309,28 @@ class CodeTotpSerializer(serializers.Serializer):
 
 class DesactivationTotpSerializer(CodeTotpSerializer):
     mot_de_passe = serializers.CharField(write_only=True)
+
+
+class JournalConnexionSerializer(serializers.ModelSerializer):
+    """Une tentative de connexion, telle que l'utilisateur la voit dans « Activité de connexion »."""
+
+    resultat_label = serializers.CharField(source="get_resultat_display", read_only=True)
+
+    class Meta:
+        model = JournalConnexion
+        fields = ["id", "date", "ip", "appareil", "resultat", "resultat_label", "score_risque", "suspecte", "motifs"]
+        read_only_fields = fields
+
+
+class JournalConnexionAdminSerializer(JournalConnexionSerializer):
+    """Connexions suspectes vues par un admin : avec le compte concerné."""
+
+    utilisateur = serializers.SerializerMethodField()
+
+    class Meta(JournalConnexionSerializer.Meta):
+        fields = [*JournalConnexionSerializer.Meta.fields, "utilisateur"]
+        read_only_fields = fields
+
+    def get_utilisateur(self, obj):
+        u = obj.utilisateur
+        return {"id": u.id, "email": u.email, "nom_complet": u.nom_complet, "statut": u.statut}

@@ -27,3 +27,11 @@
 
 /* admin : utilisateurs */
 .urow-menu .menu { right: 0; top: 44px; width: 230px; }
+
+/* connexions suspectes (IA) : Mon compte et admin */
+.cnx-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cnx { border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; gap: 4px; }
+.cnx.suspecte { border-color: #f3c3b8; background: #fffaf8; box-shadow: inset 3px 0 var(--no-fg); }
+.cnx-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--navy); }
+.cnx-motifs { color: var(--no-fg); font-weight: 600; }
+.cnx-compte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }

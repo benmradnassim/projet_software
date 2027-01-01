@@ -24,8 +24,8 @@ API locale : `http://127.0.0.1:8000/api/`. Administration : `http://127.0.0.1:80
 - `POST /api/auth/inscription/` : inscription (e-mail, mot de passe, nom, prénom, téléphone, ville). Le compte est créé au statut `en_attente` et un lien de vérification est envoyé par e-mail.
 - `POST /api/auth/verifier-email/` : `jeton` reçu par e-mail (valable 24 h) ; passe le compte à `actif`.
 - `POST /api/auth/renvoyer-verification/` : `email` ; renvoie le lien si le compte est encore en attente.
-- `POST /api/auth/connexion/` : connexion JWT avec `email` et `password`. Si la 2FA est activée, renvoie `{"2fa_requise": true, "jeton_2fa": ...}` au lieu des jetons.
-- `POST /api/auth/connexion/2fa/` : `jeton_2fa` (valable 5 min) et `code` à 6 chiffres de l'application d'authentification ; renvoie `access` et `refresh`.
+- `POST /api/auth/connexion/` : connexion JWT avec `email` et `password`. Si un code est demandé, renvoie `{"2fa_requise": true, "jeton_2fa": ..., "methode": "totp" | "email"}` au lieu des jetons : `totp` si la 2FA est activée, `email` si la connexion est jugée suspecte (code à 6 chiffres envoyé par e-mail).
+- `POST /api/auth/connexion/2fa/` : `jeton_2fa` (valable 5 min, 10 min pour un code e-mail, usage unique) et `code` à 6 chiffres ; renvoie `access` et `refresh`.
 - `POST /api/auth/mot-de-passe-oublie/` : `email` ; envoie un lien de réinitialisation (même réponse que le compte existe ou non).
 - `POST /api/auth/reinitialiser-mot-de-passe/` : `uid`, `jeton`, `nouveau_mot_de_passe`, `confirmation`. Le lien est à usage unique et expire après 30 min.
 - `POST /api/auth/renouveler/` : renouvellement du jeton avec `refresh`.
@@ -35,8 +35,12 @@ API locale : `http://127.0.0.1:8000/api/`. Administration : `http://127.0.0.1:80
 - `POST /api/utilisateurs/moi/2fa/configurer/` : génère un secret TOTP, renvoie `secret` et `otpauth_uri` (à afficher en QR code).
 - `POST /api/utilisateurs/moi/2fa/activer/` : `code` ; active la 2FA si le code est valide.
 - `POST /api/utilisateurs/moi/2fa/desactiver/` : `mot_de_passe` et `code`.
+- `GET /api/utilisateurs/moi/connexions/` : 20 dernières tentatives de connexion du compte (date, IP, appareil, résultat, `score_risque`, `suspecte`, `motifs`).
+- `GET /api/utilisateurs/connexions-suspectes/` (admin) : connexions jugées suspectes, tous comptes ; filtre `?utilisateur=<id>`.
 
 Sécurité de la connexion : après 5 échecs consécutifs (mot de passe ou code 2FA), le compte est verrouillé 15 minutes (réponse `429`, `code` = `compte_verrouille`). Les erreurs de connexion renvoient un `code` (`identifiants_incorrects`, `email_non_verifie`, `compte_inactif`, `compte_verrouille`, `code_2fa_incorrect`, `jeton_2fa_invalide`). Les demandes qui envoient un e-mail sont limitées à 10 par heure et par adresse IP. Un code TOTP déjà utilisé est refusé.
+
+Détection des connexions suspectes (IA, `api/components/utilisateur/detection.py`) : chaque connexion reçoit un score de risque de 0 à 1. Il combine des règles explicables (nouveau réseau, nouvel appareil, échecs récents, heure inhabituelle) et un modèle IsolationForest (scikit-learn), entraîné en local sur les connexions réussies du compte dès qu'il en compte 8. À partir de `CONNEXION_SEUIL_RISQUE` (0,5 par défaut), un compte sans 2FA doit saisir un code reçu par e-mail ; avec la 2FA, le code de l'application est demandé comme d'habitude et une alerte est envoyée par e-mail. Le journal des connexions (adresses IP comprises) est conservé `CONNEXION_JOURNAL_JOURS` jours (90 par défaut).
 
 ## Gestion des utilisateurs (administrateurs)
 

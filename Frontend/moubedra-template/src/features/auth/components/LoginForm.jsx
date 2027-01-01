@@ -29,7 +29,8 @@ export default function LoginForm() {
   const [status, setStatus] = useState('idle'); // idle | loading | ok
   const [shake, setShake] = useState(0);
   const [errCode, setErrCode] = useState(''); // code renvoyé par le back (email_non_verifie, compte_verrouille…)
-  const [jeton2fa, setJeton2fa] = useState(''); // présent : étape 2, code de l'application d'authentification
+  const [jeton2fa, setJeton2fa] = useState(''); // présent : étape 2, saisie d'un code à 6 chiffres
+  const [methode, setMethode] = useState('totp'); // totp : application d'authentification | email : connexion inhabituelle
   const [code, setCode] = useState('');
   const [renvoi, setRenvoi] = useState('idle'); // idle | loading | ok
   const emailRef = useRef(null);
@@ -57,7 +58,7 @@ export default function LoginForm() {
     const c = code.replace(/\s/g, '');
     setFormErr('');
     if (!/^\d{6}$/.test(c)) {
-      setErrs({ code: 'Entrez les 6 chiffres affichés dans votre application.' });
+      setErrs({ code: methode === 'email' ? 'Entrez les 6 chiffres reçus par e-mail.' : 'Entrez les 6 chiffres affichés dans votre application.' });
       return;
     }
     setErrs({});
@@ -102,6 +103,7 @@ export default function LoginForm() {
       if (res?.deuxFacteurs) {
         setStatus('idle');
         setJeton2fa(res.jeton_2fa);
+        setMethode(res.methode || 'totp');
         return;
       }
       reussite(res);
@@ -131,8 +133,12 @@ export default function LoginForm() {
   if (jeton2fa) {
     return (
       <form className={`pane${shake ? ' shake' : ''}`} key={shake} onSubmit={submitCode} noValidate aria-labelledby="code-title">
-        <h1 id="code-title">Vérification en deux étapes</h1>
-        <p className="sub2">Ouvrez votre application d’authentification et saisissez le code à 6 chiffres affiché pour moubedra.</p>
+        <h1 id="code-title">{methode === 'email' ? 'Connexion inhabituelle' : 'Vérification en deux étapes'}</h1>
+        <p className="sub2">
+          {methode === 'email'
+            ? 'Cette connexion ne ressemble pas à vos habitudes (nouvel appareil ou nouveau réseau). Pour vérifier que c’est bien vous, saisissez le code à 6 chiffres envoyé à votre adresse e-mail.'
+            : 'Ouvrez votre application d’authentification et saisissez le code à 6 chiffres affiché pour moubedra.'}
+        </p>
         <FloatingField
           label="Code à 6 chiffres"
           icon={ShieldCheck}

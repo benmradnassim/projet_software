@@ -5,6 +5,7 @@ import { Avatar, Badge, Button, DataTable, EmptyState, Menu, Modal, PageHeader, 
 import { formatDate, formatNumber } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { STATUTS_COMPTE, changerStatutUtilisateur, getResumeUtilisateurs, listUtilisateurs } from '../api';
+import ConnexionsSuspectes from '../components/ConnexionsSuspectes';
 import '../utilisateurs.css';
 
 const ROLE_BADGE = { utilisateur: ['grey', 'Utilisateur'], citoyen: ['info', 'Citoyen'], organisateur: ['ok', 'Organisateur'], admin: ['grey', 'Admin'] };
@@ -27,7 +28,7 @@ export default function AdminUsersPage() {
   const [q, setQ] = useState('');
   const [filtre, setFiltre] = useState('all');
   const [pop, setPop] = useState({});
-  const [aSuspendre, setASuspendre] = useState(null); // { ids, clear }
+  const [aSuspendre, setASuspendre] = useState(null); // { ids, clear, noms? }
   const [busy, setBusy] = useState(false);
 
   /** Applique un statut à une liste de comptes ; renvoie les comptes réellement modifiés. */
@@ -68,7 +69,7 @@ export default function AdminUsersPage() {
       (filtre === 'all' || (STATUTS_COMPTE[filtre] ? u.statut === filtre : u.role === filtre || (filtre === 'citoyen' && u.role === 'utilisateur'))) &&
       (!s || `${u.nom_complet} ${u.email} ${u.ville}`.toLowerCase().includes(s)),
   );
-  const nomsASuspendre = aSuspendre ? users.filter((u) => aSuspendre.ids.includes(u.id)).map((u) => u.nom_complet) : [];
+  const nomsASuspendre = aSuspendre ? aSuspendre.noms || users.filter((u) => aSuspendre.ids.includes(u.id)).map((u) => u.nom_complet) : [];
 
   return (
     <div className="pg">
@@ -166,6 +167,12 @@ export default function AdminUsersPage() {
           />
         )}
       </Panel>
+
+      <ConnexionsSuspectes
+        moiId={moi?.id}
+        statutDe={(id) => users.find((u) => u.id === id)?.statut}
+        onSuspendre={(u) => setASuspendre({ ids: [u.id], noms: [u.nom_complet] })}
+      />
 
       <Modal
         open={!!aSuspendre}

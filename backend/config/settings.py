@@ -117,6 +117,15 @@ CONNEXION_VERROUILLAGE_MINUTES = 15
 # Double authentification (TOTP) : le jeton intermédiaire entre mot de passe et code vaut 5 minutes.
 DEUX_FACTEURS_JETON_DUREE = 5 * 60
 DEUX_FACTEURS_EMETTEUR = "moubedra"
+# Détection des connexions suspectes (api/components/utilisateur/detection.py).
+# Score de risque de 0 à 1 ; à partir du seuil, la connexion demande un code (e-mail, ou application si 2FA).
+CONNEXION_SEUIL_RISQUE = float(os.getenv("CONNEXION_SEUIL_RISQUE", "0.5"))
+# Le modèle IA (IsolationForest) n'est utilisé qu'à partir de ce nombre de connexions réussies du compte.
+CONNEXION_HISTORIQUE_MIN = 8
+# Code de connexion envoyé par e-mail : valable 10 minutes.
+CONNEXION_CODE_EMAIL_DUREE = 10 * 60
+# Durée de conservation du journal des connexions (adresses IP comprises).
+CONNEXION_JOURNAL_JOURS = int(os.getenv("CONNEXION_JOURNAL_JOURS", "90"))
 
 # Limite les envois d'e-mails publics (mot de passe oublié, renvoi du lien) par adresse IP.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"auth_email": os.getenv("THROTTLE_AUTH_EMAIL", "10/hour")}

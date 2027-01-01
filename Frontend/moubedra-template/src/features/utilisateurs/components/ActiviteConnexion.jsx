@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { History, ShieldAlert } from 'lucide-react';
+import { History, ScanFace, ShieldAlert } from 'lucide-react';
 import { Badge, Button, Modal, SkeletonList } from '../../../design/components';
 import { formatDate, formatTime } from '../../../lib/format';
 import { useApi } from '../../../lib/useApi';
 import { getMesConnexions } from '../api';
 
-const TON_RESULTAT = { reussie: 'ok', verification: 'wait', echec_mot_de_passe: 'no', echec_code: 'no' };
+const TON_RESULTAT = { reussie: 'ok', verification: 'wait', echec_mot_de_passe: 'no', echec_code: 'no', echec_visage: 'no' };
 
 /** Score de risque 0-1 -> « 71 % ». */
 export const pourcentRisque = (score) => (score === null || score === undefined ? '—' : `${Math.round(score * 100)} %`);
@@ -17,6 +17,11 @@ export function LigneConnexion({ c, children }) {
       <div className="cnx-tete">
         <b>{c.appareil || 'Appareil inconnu'}</b>
         <Badge tone={TON_RESULTAT[c.resultat] || 'grey'}>{c.resultat_label}</Badge>
+        {c.methode === 'visage' && (
+          <Badge tone="info" icon={ScanFace}>
+            Visage
+          </Badge>
+        )}
         {c.suspecte && (
           <Badge tone="no" icon={ShieldAlert}>
             Inhabituelle · risque {pourcentRisque(c.score_risque)}

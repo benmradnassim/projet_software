@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, IS_DEMO, clearTokens, getTokens, setTokens } from '../lib/api';
-import { DEMO_USERS, connexion, connexion2fa, getProfil } from '../features/auth';
+import { DEMO_USERS, connexion, connexion2fa, connexionVisage, getProfil } from '../features/auth';
 
 /**
  * Session de l'utilisateur.
@@ -13,6 +13,7 @@ import { DEMO_USERS, connexion, connexion2fa, getProfil } from '../features/auth
  *   Si un code est demandé, `login` renvoie { deuxFacteurs: true, jeton_2fa, methode } :
  *   methode 'totp' (2FA activée) ou 'email' (connexion jugée inhabituelle : code reçu par e-mail).
  *   et la connexion se termine avec `login2fa({ jeton_2fa, code })`.
+ * - Connexion par le visage (sans mot de passe) : `loginVisage({ email, jeton, images })`, même réponse que `login`.
  */
 
 export const ROLES = ['citoyen', 'organisateur', 'admin'];
@@ -104,6 +105,19 @@ export function AuthProvider({ children }) {
     [loginDemo, ouvrirSession],
   );
 
+  const loginVisage = useCallback(
+    async ({ email, jeton, images }) => {
+      if (IS_DEMO) {
+        await new Promise((r) => setTimeout(r, 900));
+        return loginDemo(ROLES.find((r) => email.toLowerCase().startsWith(r)) || 'citoyen');
+      }
+      const reponse = await connexionVisage({ jeton, images });
+      if (reponse['2fa_requise']) return { deuxFacteurs: true, jeton_2fa: reponse.jeton_2fa, methode: reponse.methode || 'totp' };
+      return ouvrirSession(reponse);
+    },
+    [loginDemo, ouvrirSession],
+  );
+
   /** Étape 2 de la connexion : code à 6 chiffres (application d'authentification ou e-mail). */
   const login2fa = useCallback(async ({ jeton_2fa, code }) => ouvrirSession(await connexion2fa({ jeton_2fa, code })), [ouvrirSession]);
 
@@ -130,12 +144,13 @@ export function AuthProvider({ children }) {
       homePath: homePath(role),
       login,
       login2fa,
+      loginVisage,
       loginDemo,
       logout,
       switchRole,
       updateUser,
     };
-  }, [user, ready, login, login2fa, loginDemo, logout, switchRole, updateUser]);
+  }, [user, ready, login, login2fa, loginVisage, loginDemo, logout, switchRole, updateUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

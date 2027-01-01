@@ -88,3 +88,23 @@ export function renvoyerVerification(email) {
   if (IS_DEMO) return mockResponse({ message: 'Si un compte correspond à cette adresse, un e-mail vient de lui être envoyé.' }, 700);
   return api.post('/auth/renvoyer-verification/', { email }, { auth: false });
 }
+
+/* ---------- connexion par le visage (voir backend/api/components/utilisateur/visage.py) ---------- */
+
+/**
+ * Étape 1 : défi. POST /api/utilisateurs/visage/defi/ { email } -> { jeton, direction: 'gauche'|'droite', duree }
+ * La réponse est la même que l'adresse ait un compte ou non.
+ */
+export function defiVisage(email) {
+  if (IS_DEMO) return mockResponse({ jeton: 'demo', direction: Math.random() < 0.5 ? 'gauche' : 'droite', duree: 120 }, 300);
+  return api.post('/utilisateurs/visage/defi/', { email }, { auth: false });
+}
+
+/**
+ * Étape 2 : POST /api/utilisateurs/visage/connexion/ { jeton, images: [de face, tête tournée] }
+ *   -> { access, refresh } ou { 2fa_requise, jeton_2fa, methode: 'totp' }.
+ * Codes d'erreur : visage_non_reconnu, defi_non_releve, defi_expire, visage_appareil_inconnu, aucun_visage…
+ */
+export function connexionVisage({ jeton, images }) {
+  return api.post('/utilisateurs/visage/connexion/', { jeton, images }, { auth: false });
+}

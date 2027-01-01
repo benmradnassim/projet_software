@@ -1,14 +1,25 @@
+from django.conf import settings
 from django.contrib.auth.models import update_last_login
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.cache import cache
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 from rest_framework import exceptions, serializers
 from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 
-from api.components.utilisateur import detection, securite
-from api.models import DemandeOrganisateur, DemandeParticipationCampagne, DemandeParticipationEvenement, JournalConnexion, Utilisateur
+from api.components.utilisateur import detection, securite, visage
+from api.models import (
+    DemandeOrganisateur,
+    DemandeParticipationCampagne,
+    DemandeParticipationEvenement,
+    EmpreinteVisage,
+    JournalConnexion,
+    Utilisateur,
+)
 
 EMAIL_DEJA_UTILISE = "Adresse e-mail déjà utilisée"
 
@@ -90,10 +101,11 @@ class ProfilSerializer(UtilisateurSerializer):
     email = serializers.EmailField(required=False, validators=[email_unique()])
     presences_validees = serializers.SerializerMethodField()
     badges = serializers.SerializerMethodField()
+    visage_actif = serializers.SerializerMethodField()
 
     class Meta(UtilisateurSerializer.Meta):
         read_only_fields = [f for f in UtilisateurSerializer.Meta.read_only_fields if f != "email"] + [
-            "niveau_acces", "nom_organisation", "presences_validees", "badges",
+            "niveau_acces", "nom_organisation", "presences_validees", "badges", "visage_actif",
         ]
 
     def validate_email(self, value):
@@ -104,6 +116,9 @@ class ProfilSerializer(UtilisateurSerializer):
             DemandeParticipationCampagne.objects.filter(utilisateur=obj, date_arrivee__isnull=False).count()
             + DemandeParticipationEvenement.objects.filter(utilisateur=obj, date_arrivee__isnull=False).count()
         )
+
+    def get_visage_actif(self, obj):
+        return EmpreinteVisage.objects.filter(utilisateur=obj).exists()
 
     def get_badges(self, obj):
         total = self.get_presences_validees(obj)
@@ -343,7 +358,7 @@ class JournalConnexionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = JournalConnexion
-        fields = ["id", "date", "ip", "appareil", "resultat", "resultat_label", "score_risque", "suspecte", "motifs"]
+        fields = ["id", "date", "ip", "appareil", "methode", "resultat", "resultat_label", "score_risque", "suspecte", "motifs"]
         read_only_fields = fields
 
 
@@ -359,3 +374,134 @@ class JournalConnexionAdminSerializer(JournalConnexionSerializer):
     def get_utilisateur(self, obj):
         u = obj.utilisateur
         return {"id": u.id, "email": u.email, "nom_complet": u.nom_complet, "statut": u.statut}
+
+
+# --------------------------------------------------------------------------- connexion par le visage
+class ActivationVisageSerializer(serializers.Serializer):
+    """
+    Activation de la connexion par le visage (Mon compte) : mot de passe, consentement explicite et
+    3 images de face. Seule l'empreinte chiffrée est enregistrée (visage.py).
+    """
+
+    mot_de_passe = serializers.CharField(write_only=True)
+    consentement = serializers.BooleanField()
+    images = serializers.ListField(
+        child=serializers.CharField(), min_length=visage.IMAGES_ACTIVATION, max_length=visage.IMAGES_ACTIVATION
+    )
+
+    def validate_mot_de_passe(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Mot de passe incorrect.")
+        return value
+
+    def validate_consentement(self, value):
+        if not value:
+            raise serializers.ValidationError("Votre accord est nécessaire pour enregistrer l'empreinte de votre visage.")
+        return value
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        try:
+            empreinte = visage.empreinte_activation(attrs["images"])
+        except visage.ErreurVisage as exc:
+            raise serializers.ValidationError({"images": exc.message, "code": exc.code})
+        if visage.compte_du_meme_visage(empreinte, user) is not None:
+            raise serializers.ValidationError(
+                {"images": "Ce visage est déjà utilisé pour se connecter à un autre compte.", "code": "visage_deja_utilise"}
+            )
+        attrs["empreinte"] = empreinte
+        return attrs
+
+    def save(self):
+        user = self.context["request"].user
+        EmpreinteVisage.objects.update_or_create(
+            utilisateur=user,
+            defaults={
+                "empreinte": visage.chiffrer(self.validated_data["empreinte"]),
+                "date_activation": timezone.now(),
+                "derniere_utilisation": None,
+                "nombre_connexions": 0,
+            },
+        )
+        return user
+
+
+class DefiVisageSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class ImageVisageInvalide(exceptions.APIException):
+    """400 : image inutilisable (aucun visage, floue…) ; ne compte pas comme un échec de connexion."""
+
+    status_code = 400
+    default_code = "image_invalide"
+
+
+VISAGE_NON_RECONNU = "Visage non reconnu. Réessayez ou connectez-vous avec votre mot de passe."
+DEFI_EXPIRE = "Le délai est dépassé : recommencez la reconnaissance."
+
+
+class ConnexionVisageSerializer(serializers.Serializer):
+    """
+    Connexion sans mot de passe : jeton du défi + [image de face, image tête tournée] -> JWT.
+    Garde-fous, dans l'ordre : défi valable une seule fois ; compte non verrouillé ; images exploitables ;
+    tête tournée dans le sens demandé (contre les photos) ; visage identique à l'empreinte (un échec compte
+    comme un mauvais mot de passe : 5 échecs verrouillent le compte) ; compte actif ; appareil déjà
+    utilisé avec le mot de passe et connexion non suspecte ; 2FA demandée si elle est active.
+    """
+
+    jeton = serializers.CharField()
+    images = serializers.ListField(child=serializers.CharField(), min_length=2, max_length=2)
+
+    def validate(self, attrs):
+        defi = visage.lire_defi(attrs["jeton"])
+        # cache.add n'écrit que si la clé n'existe pas : un même défi ne peut pas servir deux fois.
+        if defi is None or not cache.add(f"visage-defi:{defi['n']}", 1, settings.VISAGE_DEFI_DUREE):
+            raise _echec(DEFI_EXPIRE, "defi_expire")
+        user = Utilisateur.objects.filter(email__iexact=defi["e"]).select_related("visage").first()
+        empreinte = getattr(user, "visage", None) if user else None
+        if user is not None and user.est_verrouille:
+            raise _verrouille(user)
+        try:
+            face, tourne = (visage.analyser_image(visage.decoder_image(image)) for image in attrs["images"])
+        except visage.ErreurVisage as exc:
+            raise _echec(exc.message, exc.code, ImageVisageInvalide)
+        if empreinte is None:
+            raise _echec(VISAGE_NON_RECONNU, "visage_non_reconnu")
+        contexte = detection.contexte_de(self.context.get("request"))
+        if not visage.verifier_defi(defi["d"], face, tourne):
+            detection.journaliser(user, contexte, JournalConnexion.Resultat.ECHEC_VISAGE, methode=JournalConnexion.Methode.VISAGE)
+            raise _echec(
+                "Mouvement non reconnu : regardez la caméra, puis tournez franchement la tête du côté indiqué.",
+                "defi_non_releve",
+            )
+        stockee = visage.dechiffrer(empreinte.empreinte)
+        if stockee is None or visage.similarite(face.empreinte, stockee) < settings.VISAGE_SEUIL:
+            verrouille = securite.enregistrer_echec(user)
+            detection.journaliser(user, contexte, JournalConnexion.Resultat.ECHEC_VISAGE, methode=JournalConnexion.Methode.VISAGE)
+            if verrouille:
+                raise _verrouille(user)
+            raise _echec(VISAGE_NON_RECONNU, "visage_non_reconnu")
+        if user.statut != Utilisateur.Statut.ACTIF:
+            code = "email_non_verifie" if user.statut == Utilisateur.Statut.EN_ATTENTE else "compte_inactif"
+            raise _echec(ConnexionSerializer.messages_statut[user.statut], code)
+
+        analyse = detection.analyser(user, contexte)
+        if analyse.suspecte or not detection.appareil_connu(user, contexte):
+            raise _echec(
+                "Pour votre sécurité, la connexion par le visage ne fonctionne que sur un appareil où vous vous êtes "
+                "déjà connecté avec votre mot de passe. Utilisez votre mot de passe cette fois-ci.",
+                "visage_appareil_inconnu",
+                exceptions.PermissionDenied,
+            )
+        EmpreinteVisage.objects.filter(pk=empreinte.pk).update(
+            derniere_utilisation=timezone.now(), nombre_connexions=F("nombre_connexions") + 1
+        )
+        if user.totp_actif:
+            entree = detection.journaliser(
+                user, contexte, JournalConnexion.Resultat.VERIFICATION, analyse, JournalConnexion.Methode.VISAGE
+            )
+            return {"2fa_requise": True, "jeton_2fa": securite.jeton_deux_facteurs(user, securite.METHODE_TOTP, entree.pk), "methode": "totp"}
+        securite.reinitialiser_echecs(user)
+        detection.journaliser(user, contexte, JournalConnexion.Resultat.REUSSIE, analyse, JournalConnexion.Methode.VISAGE)
+        return _jetons(ConnexionSerializer, user)

@@ -127,6 +127,16 @@ CONNEXION_CODE_EMAIL_DUREE = 10 * 60
 # Durée de conservation du journal des connexions (adresses IP comprises).
 CONNEXION_JOURNAL_JOURS = int(os.getenv("CONNEXION_JOURNAL_JOURS", "90"))
 
+# --- Connexion par le visage (api/components/utilisateur/visage.py) -----------
+# Modèles OpenCV (YuNet : détection, SFace : empreinte) ; `python manage.py telecharger_modeles_visage`.
+VISAGE_MODELES_DIR = Path(os.getenv("VISAGE_MODELES_DIR", BASE_DIR / "modeles" / "visage"))
+# Similarité cosinus minimale avec l'empreinte enregistrée (SFace : 0,363 recommandé ; plus haut = plus strict).
+VISAGE_SEUIL = float(os.getenv("VISAGE_SEUIL", "0.45"))
+# Le défi (« tournez la tête à gauche ») doit être relevé en 2 minutes, une seule fois.
+VISAGE_DEFI_DUREE = 120
+# Clé de chiffrement des empreintes ; par défaut dérivée de SECRET_KEY (la changer rend les empreintes illisibles).
+VISAGE_CLE = os.getenv("VISAGE_CLE", "")
+
 # --- Demandes organisateur (api/components/demande_organisateur) --------------
 # Justificatifs : hors de MEDIA_ROOT (servi publiquement), lisibles seulement via l'API.
 STOCKAGE_PRIVE_ROOT = Path(os.getenv("STOCKAGE_PRIVE_ROOT", BASE_DIR / "prive"))
@@ -138,4 +148,8 @@ DEMANDE_OCR_PAGES_MAX = 3
 DEMANDE_ANALYSE_SYNCHRONE = False
 
 # Limite les envois d'e-mails publics (mot de passe oublié, renvoi du lien) par adresse IP.
-REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"auth_email": os.getenv("THROTTLE_AUTH_EMAIL", "10/hour")}
+# Connexion par le visage : tentatives limitées par adresse IP.
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+    "auth_email": os.getenv("THROTTLE_AUTH_EMAIL", "10/hour"),
+    "auth_visage": os.getenv("THROTTLE_AUTH_VISAGE", "20/hour"),
+}

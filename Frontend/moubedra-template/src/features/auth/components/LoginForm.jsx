@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, CircleAlert, Eye, EyeOff, FlaskConical, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Eye, EyeOff, FlaskConical, Lock, Mail, RotateCcw, ScanFace, ShieldCheck } from 'lucide-react';
 import { ROLES, ROLE_LABELS, homePath, useAuth } from '../../../app/AuthContext';
 import { Button, FloatingField, useToast } from '../../../design/components';
-import { renvoyerVerification } from '../api';
+import { defiVisage, renvoyerVerification } from '../api';
+import CameraVisage from './CameraVisage';
 
 export const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+
+// Erreurs de la connexion par le visage qui renvoient au mot de passe (réessayer avec le visage ne servirait à rien).
+const RETOUR_MOT_DE_PASSE = ['visage_appareil_inconnu', 'compte_verrouille', 'compte_inactif', 'email_non_verifie'];
 
 /** Bouton œil pour afficher / masquer un mot de passe. */
 export function EyeToggle({ shown, onToggle }) {
@@ -17,7 +21,7 @@ export function EyeToggle({ shown, onToggle }) {
 }
 
 export default function LoginForm() {
-  const { login, login2fa, isDemo } = useAuth();
+  const { login, login2fa, loginVisage, isDemo } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -33,6 +37,8 @@ export default function LoginForm() {
   const [methode, setMethode] = useState('totp'); // totp : application d'authentification | email : connexion inhabituelle
   const [code, setCode] = useState('');
   const [renvoi, setRenvoi] = useState('idle'); // idle | loading | ok
+  const [visage, setVisage] = useState(null); // défi en cours : { jeton, direction }
+  const [visageStatut, setVisageStatut] = useState('camera'); // camera | analyse | erreur
   const emailRef = useRef(null);
   const passRef = useRef(null);
 
@@ -112,6 +118,48 @@ export default function LoginForm() {
     }
   };
 
+  /** Connexion par le visage : défi du serveur (sens de rotation), puis caméra. */
+  const demarrerVisage = async () => {
+    setFormErr('');
+    setErrCode('');
+    if (!emailOk(email)) {
+      setErrs({ email: email ? 'Cette adresse e-mail ne semble pas valide.' : 'Entrez votre adresse e-mail pour vous connecter avec votre visage.' });
+      emailRef.current?.focus();
+      return;
+    }
+    setErrs({});
+    try {
+      setVisage(await defiVisage(email));
+      setVisageStatut('camera');
+    } catch (err) {
+      setFormErr(err.message);
+    }
+  };
+
+  const envoyerVisage = async (images) => {
+    setVisageStatut('analyse');
+    try {
+      const res = await loginVisage({ email, jeton: visage.jeton, images });
+      if (res?.deuxFacteurs) {
+        setVisage(null);
+        setJeton2fa(res.jeton_2fa);
+        setMethode(res.methode || 'totp');
+        return;
+      }
+      reussite(res);
+    } catch (err) {
+      const codeErreur = err.data?.code || '';
+      setFormErr(err.message);
+      setErrCode(codeErreur);
+      if (RETOUR_MOT_DE_PASSE.includes(codeErreur)) {
+        setVisage(null);
+        setShake((s) => s + 1);
+        return;
+      }
+      setVisageStatut('erreur');
+    }
+  };
+
   const demo = (role) => {
     const creds = { email: `${role}@demo.tn`, password: 'demo-moubedra' };
     setEmail(creds.email);
@@ -129,6 +177,48 @@ export default function LoginForm() {
       )}
     </div>
   );
+
+  if (visage) {
+    return (
+      <div className="pane" aria-labelledby="visage-title">
+        <h1 id="visage-title">Connexion par le visage</h1>
+        <p className="sub2">Placez votre visage dans l’ovale, bien éclairé, puis suivez les consignes. Aucune photo n’est conservée.</p>
+        {visageStatut !== 'erreur' && (
+          <CameraVisage
+            key={visage.jeton}
+            etapes={[
+              { consigne: 'Regardez la caméra', delai: 1800 },
+              { consigne: `Tournez la tête vers votre ${visage.direction}`, sens: visage.direction, delai: 2200 },
+            ]}
+            onTermine={envoyerVisage}
+          />
+        )}
+        {status === 'ok' && (
+          <p className="camv-consigne" style={{ justifyContent: 'center', color: 'var(--green)', marginTop: 8 }}>
+            <Check size={20} aria-hidden="true" /> Connecté·e
+          </p>
+        )}
+        <div style={{ marginTop: 14 }}>{erreur}</div>
+        {visageStatut === 'erreur' && (
+          <Button variant="navy" size="wide" icon={RotateCcw} onClick={demarrerVisage}>
+            Réessayer
+          </Button>
+        )}
+        <p className="switch">
+          <button
+            type="button"
+            className="lnk"
+            onClick={() => {
+              setVisage(null);
+              setFormErr('');
+            }}
+          >
+            <ArrowLeft size={14} aria-hidden="true" /> Utiliser mon mot de passe
+          </button>
+        </p>
+      </div>
+    );
+  }
 
   if (jeton2fa) {
     return (
@@ -241,6 +331,12 @@ export default function LoginForm() {
       >
         {status === 'ok' ? 'Connecté·e' : 'Se connecter'}
       </Button>
+      <Button type="button" variant="ghost" size="wide" icon={ScanFace} onClick={demarrerVisage} disabled={status === 'loading'} style={{ marginTop: 10 }}>
+        Se connecter avec mon visage
+      </Button>
+      <small className="muted" style={{ display: 'block', textAlign: 'center', marginTop: 6 }}>
+        Facultatif : à activer d’abord dans Mon compte, sur un appareil habituel.
+      </small>
       <p className="switch">
         Pas encore de compte ?{' '}
         <Link className="lnk" to="/inscription">

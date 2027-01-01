@@ -1,5 +1,8 @@
 from .utilisateur import UtilisateurSerializer
 from .utilisateur import (
+    ActivationVisageSerializer,
+    ConnexionVisageSerializer,
+    DefiVisageSerializer,
     ChangementMotDePasseSerializer,
     ChangementStatutSerializer,
     CodeTotpSerializer,

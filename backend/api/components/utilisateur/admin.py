@@ -1,7 +1,7 @@
 """Django admin configuration for users."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from api.models import JournalConnexion, Utilisateur
+from api.models import EmpreinteVisage, JournalConnexion, Utilisateur
 @admin.register(Utilisateur)
 class UtilisateurAdmin(UserAdmin):
     ordering = ("email",)
@@ -14,7 +14,20 @@ class UtilisateurAdmin(UserAdmin):
 
 @admin.register(JournalConnexion)
 class JournalConnexionAdmin(admin.ModelAdmin):
-    list_display = ("date", "utilisateur", "resultat", "appareil", "ip", "score_risque", "suspecte")
-    list_filter = ("resultat", "suspecte")
+    list_display = ("date", "utilisateur", "resultat", "methode", "appareil", "ip", "score_risque", "suspecte")
+    list_filter = ("resultat", "methode", "suspecte")
     search_fields = ("utilisateur__email", "ip", "appareil")
     readonly_fields = [f.name for f in JournalConnexion._meta.fields]
+
+
+@admin.register(EmpreinteVisage)
+class EmpreinteVisageAdmin(admin.ModelAdmin):
+    """L'empreinte chiffrée n'est jamais affichée ; un admin peut seulement la supprimer."""
+
+    list_display = ("utilisateur", "date_activation", "derniere_utilisation", "nombre_connexions")
+    search_fields = ("utilisateur__email",)
+    fields = ("utilisateur", "date_activation", "derniere_utilisation", "nombre_connexions")
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False

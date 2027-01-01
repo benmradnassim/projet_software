@@ -46,6 +46,9 @@ MOTIF_ECHECS = "Plusieurs mots de passe incorrects juste avant"
 MOTIF_HEURE = "Heure inhabituelle"
 MOTIF_IA = "Comportement inhabituel (modèle IA)"
 
+# Échecs enregistrés avant l'analyse : pas de score de risque.
+ECHECS_SANS_SCORE = {JournalConnexion.Resultat.ECHEC_MOT_DE_PASSE, JournalConnexion.Resultat.ECHEC_VISAGE}
+
 
 @dataclass
 class Contexte:
@@ -199,7 +202,7 @@ def analyser(user, contexte, maintenant=None):
     return Analyse(score=round(score, 3), suspecte=score >= seuil, motifs=motifs, score_ia=score_ia)
 
 
-def journaliser(user, contexte, resultat, analyse=None):
+def journaliser(user, contexte, resultat, analyse=None, methode=JournalConnexion.Methode.MOT_DE_PASSE):
     """Enregistre une tentative et supprime les entrées du compte plus anciennes que la durée de conservation."""
     analyse = analyse or Analyse()
     entree = JournalConnexion.objects.create(
@@ -210,10 +213,18 @@ def journaliser(user, contexte, resultat, analyse=None):
         user_agent=contexte.user_agent,
         echecs_avant=user.echecs_connexion,
         resultat=resultat,
-        score_risque=analyse.score if resultat != JournalConnexion.Resultat.ECHEC_MOT_DE_PASSE else None,
+        score_risque=None if resultat in ECHECS_SANS_SCORE else analyse.score,
         suspecte=analyse.suspecte,
         motifs=analyse.motifs,
+        methode=methode,
     )
     limite = timezone.now() - timedelta(days=settings.CONNEXION_JOURNAL_JOURS)
     JournalConnexion.objects.filter(utilisateur=user, date__lt=limite).delete()
     return entree
+
+
+def appareil_connu(user, contexte):
+    """L'appareil (navigateur + système) a déjà servi à une connexion réussie du compte."""
+    return JournalConnexion.objects.filter(
+        utilisateur=user, resultat=JournalConnexion.Resultat.REUSSIE, appareil=contexte.appareil
+    ).exists()

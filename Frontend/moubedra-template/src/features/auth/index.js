@@ -4,3 +4,4 @@
  */
 export * from './api';
 export { DEMO_USERS, GOUVERNORATS } from './mockData';
+export { default as CameraVisage } from './components/CameraVisage';

@@ -6,6 +6,7 @@
  *   POST  /api/utilisateurs/moi/mot-de-passe/    mot de passe (US-UTIL-06)
  *   POST  /api/utilisateurs/moi/2fa/configurer|activer|desactiver/   double authentification (TOTP)
  *   GET   /api/utilisateurs/moi/connexions/      activité de connexion (score de risque IA)
+ *   POST|DELETE /api/utilisateurs/moi/visage/    activer / supprimer la connexion par le visage
  *   GET   /api/utilisateurs/connexions-suspectes/   connexions suspectes, tous comptes (admin)
  *   /api/demandes-organisateur/ : dépôt (multipart), suivi, complément, annulation ; admin : traiter, analyse IA, justificatif
  *   GET   /api/utilisateurs/?role=&statut=&search=   liste admin (US-UTIL-16/17)
@@ -83,11 +84,32 @@ export function desactiver2fa(payload) {
   return api.post('/utilisateurs/moi/2fa/desactiver/', payload);
 }
 
+/* ---------- connexion par le visage ---------- */
+
+/**
+ * Active la connexion par le visage : { mot_de_passe, consentement: true, images: [3 images de face] }
+ *   -> { actif, date_activation, derniere_utilisation, nombre_connexions, message }.
+ * Seule l'empreinte chiffrée du visage est enregistrée, jamais les images.
+ */
+export function activerVisage(payload) {
+  if (IS_DEMO) {
+    if (payload.mot_de_passe.length < 8) return mockError('Mot de passe incorrect.', 400);
+    return mockResponse({ actif: true, date_activation: new Date().toISOString(), derniere_utilisation: null, nombre_connexions: 0, message: 'Connexion par le visage activée.' }, 1200);
+  }
+  return api.post('/utilisateurs/moi/visage/', payload);
+}
+
+/** Supprime l'empreinte du visage : DELETE /api/utilisateurs/moi/visage/ -> { actif: false, message } */
+export function supprimerVisage() {
+  if (IS_DEMO) return mockResponse({ actif: false, message: 'Connexion par le visage désactivée : l’empreinte de votre visage a été supprimée.' }, 500);
+  return api.delete('/utilisateurs/moi/visage/');
+}
+
 /* ---------- connexions suspectes (IA) ---------- */
 
 /**
  * 20 dernières tentatives de connexion du compte courant :
- * [{ id, date, ip, appareil, resultat, resultat_label, score_risque (0-1 ou null), suspecte, motifs: [] }]
+ * [{ id, date, ip, appareil, methode ('mot_de_passe' | 'visage'), resultat, resultat_label, score_risque (0-1 ou null), suspecte, motifs: [] }]
  */
 export function getMesConnexions() {
   if (IS_DEMO) return mockResponse(CONNEXIONS);

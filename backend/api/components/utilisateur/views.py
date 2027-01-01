@@ -1,4 +1,5 @@
 """API endpoints for Utilisateur (module « Gestion des utilisateurs »)."""
+from django.conf import settings
 from django.http import Http404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
@@ -7,9 +8,12 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.views import TokenViewBase
 
-from api.models import JournalConnexion, Utilisateur
+from api.models import EmpreinteVisage, JournalConnexion, Utilisateur
 from api.permissions import IsAdminRole
 from api.serializers import (
+    ActivationVisageSerializer,
+    ConnexionVisageSerializer,
+    DefiVisageSerializer,
     ChangementMotDePasseSerializer,
     ChangementStatutSerializer,
     CodeTotpSerializer,
@@ -24,7 +28,13 @@ from api.serializers import (
     VerificationEmailSerializer,
 )
 
-from . import securite
+from . import securite, visage
+
+
+class AuthVisageThrottle(AnonRateThrottle):
+    """Limite les tentatives de connexion par le visage (voir DEFAULT_THROTTLE_RATES["auth_visage"])."""
+
+    scope = "auth_visage"
 
 
 class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
@@ -35,6 +45,8 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
     `moi/2fa/configurer|activer|desactiver/` : double authentification TOTP.
     `moi/connexions/` : activité de connexion du compte, avec le score de risque de chaque tentative.
     `connexions-suspectes/` : connexions jugées suspectes par l'IA, tous comptes confondus (admin).
+    `moi/visage/` : activer (POST), consulter (GET) ou supprimer (DELETE) la connexion par le visage.
+    `visage/defi/` puis `visage/connexion/` : connexion sans mot de passe (publics, voir visage.py).
     Aucune suppression physique : la désactivation passe par le statut.
     """
 
@@ -148,6 +160,50 @@ class UtilisateurViewSet(viewsets.ReadOnlyModelViewSet):
         user.totp_actif, user.totp_secret, user.totp_dernier_pas = False, "", None
         user.save(update_fields=["totp_actif", "totp_secret", "totp_dernier_pas"])
         return Response({"message": "Double authentification désactivée.", "utilisateur": ProfilSerializer(user).data})
+
+    # ------------------------------------------------------------------ connexion par le visage
+    @action(detail=False, methods=["get", "post", "delete"], url_path="moi/visage", permission_classes=[permissions.IsAuthenticated])
+    def mon_visage(self, request):
+        if request.method == "POST":
+            serializer = ActivationVisageSerializer(data=request.data, context={"request": request})
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            message = "Connexion par le visage activée."
+        elif request.method == "DELETE":
+            EmpreinteVisage.objects.filter(utilisateur=request.user).delete()
+            message = "Connexion par le visage désactivée : l'empreinte de votre visage a été supprimée."
+        else:
+            message = None
+        empreinte = EmpreinteVisage.objects.filter(utilisateur=request.user).first()
+        etat = {
+            "actif": empreinte is not None,
+            "date_activation": empreinte.date_activation if empreinte else None,
+            "derniere_utilisation": empreinte.derniere_utilisation if empreinte else None,
+            "nombre_connexions": empreinte.nombre_connexions if empreinte else 0,
+        }
+        if message:
+            etat["message"] = message
+        return Response(etat, status=status.HTTP_201_CREATED if request.method == "POST" else status.HTTP_200_OK)
+
+    @action(
+        detail=False, methods=["post"], url_path="visage/defi",
+        permission_classes=[permissions.AllowAny], throttle_classes=[AuthVisageThrottle],
+    )
+    def defi_visage(self, request):
+        """Défi de la connexion par le visage : même réponse que l'adresse ait un compte ou non."""
+        serializer = DefiVisageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        jeton, direction = visage.creer_defi(serializer.validated_data["email"])
+        return Response({"jeton": jeton, "direction": direction, "duree": settings.VISAGE_DEFI_DUREE})
+
+    @action(
+        detail=False, methods=["post"], url_path="visage/connexion",
+        permission_classes=[permissions.AllowAny], throttle_classes=[AuthVisageThrottle],
+    )
+    def connexion_visage(self, request):
+        serializer = ConnexionVisageSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.validated_data)
 
 
 # ---------------------------------------------------------------------- endpoints publics (api/auth/)

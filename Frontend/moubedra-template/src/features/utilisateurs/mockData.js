@@ -104,6 +104,7 @@ export const PREFERENCES = {
 /** Journal des connexions (GET /api/utilisateurs/moi/connexions/) : dates relatives à maintenant. */
 const ilYa = (heures) => new Date(Date.now() - heures * 3600 * 1000).toISOString();
 export const CONNEXIONS = [
+  { id: 7, date: ilYa(0.05), ip: '196.203.10.25', appareil: 'Chrome · Windows', methode: 'visage', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.03, suspecte: false, motifs: [] },
   { id: 6, date: ilYa(0.1), ip: '196.203.10.25', appareil: 'Chrome · Windows', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.04, suspecte: false, motifs: [] },
   { id: 5, date: ilYa(26), ip: '41.226.7.80', appareil: 'Firefox · Linux', resultat: 'reussie', resultat_label: 'Réussie', score_risque: 0.71, suspecte: true, motifs: ['Nouveau réseau', 'Nouvel appareil'] },
   { id: 4, date: ilYa(27), ip: '102.157.3.14', appareil: 'Chrome · Android', resultat: 'echec_mot_de_passe', resultat_label: 'Mot de passe incorrect', score_risque: null, suspecte: false, motifs: [] },

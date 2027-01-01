@@ -42,6 +42,14 @@ Sécurité de la connexion : après 5 échecs consécutifs (mot de passe ou code
 
 Détection des connexions suspectes (IA, `api/components/utilisateur/detection.py`) : chaque connexion reçoit un score de risque de 0 à 1. Il combine des règles explicables (nouveau réseau, nouvel appareil, échecs récents, heure inhabituelle) et un modèle IsolationForest (scikit-learn), entraîné en local sur les connexions réussies du compte dès qu'il en compte 8. À partir de `CONNEXION_SEUIL_RISQUE` (0,5 par défaut), un compte sans 2FA doit saisir un code reçu par e-mail ; avec la 2FA, le code de l'application est demandé comme d'habitude et une alerte est envoyée par e-mail. Le journal des connexions (adresses IP comprises) est conservé `CONNEXION_JOURNAL_JOURS` jours (90 par défaut).
 
+Connexion par le visage (facultative, sans mot de passe, `api/components/utilisateur/visage.py`) :
+
+- `GET/POST/DELETE /api/utilisateurs/moi/visage/` : état, activation (`mot_de_passe`, `consentement: true`, `images` : 3 images de face en base64) ou suppression de l'empreinte.
+- `POST /api/utilisateurs/visage/defi/` : `email` ; renvoie `jeton` et `direction` (`gauche` ou `droite`), même réponse que l'adresse ait un compte ou non.
+- `POST /api/utilisateurs/visage/connexion/` : `jeton` et `images` (de face, puis tête tournée du côté demandé) ; renvoie les jetons JWT, ou `2fa_requise` si la 2FA est active.
+
+Le visage est analysé en local avec OpenCV : YuNet trouve le visage, SFace calcule une empreinte de 128 nombres. Seule l'empreinte est conservée, chiffrée (Fernet, clé `VISAGE_CLE` ou dérivée de `SECRET_KEY`), jamais la photo. Les deux modèles (≈ 38 Mo) sont téléchargés au premier usage dans `backend/modeles/visage/` (empreinte SHA-256 vérifiée). Garde-fous : défi de rotation de la tête, valable une fois pendant 2 minutes (contre les photos) ; un visage différent compte comme un mauvais mot de passe (verrouillage après 5 échecs) ; connexion acceptée seulement sur un appareil déjà utilisé avec le mot de passe et jamais si elle paraît suspecte ; un même visage ne peut servir qu'à un compte ; 20 tentatives par heure et par adresse IP. Seuil de ressemblance : `VISAGE_SEUIL` (0,45 par défaut). Codes d'erreur : `visage_non_reconnu`, `defi_non_releve`, `defi_expire`, `visage_appareil_inconnu`, `aucun_visage`, `plusieurs_visages`, `visage_trop_petit`, `image_floue`.
+
 ## Gestion des utilisateurs (administrateurs)
 
 - `GET /api/utilisateurs/?role=&statut=` : liste des comptes, filtrable par rôle et statut.

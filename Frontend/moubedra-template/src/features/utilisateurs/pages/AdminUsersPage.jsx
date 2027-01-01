@@ -22,7 +22,7 @@ const MESSAGES = { actif: 'Compte réactivé', suspendu: 'Compte suspendu', desa
 export default function AdminUsersPage() {
   const { user: moi } = useAuth();
   const toast = useToast();
-  // TODO(API): branché sur GET /api/utilisateurs/ quand VITE_DEMO=false — voir features/utilisateurs/api.js
+  // GET /api/utilisateurs/ quand VITE_DEMO=false — voir features/utilisateurs/api.js
   const { data: users, loading, error, setData } = useApi(listUtilisateurs, [], []);
   const { data: resume } = useApi(getResumeUtilisateurs, []);
   const [q, setQ] = useState('');

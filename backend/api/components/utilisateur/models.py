@@ -106,6 +106,11 @@ class JournalConnexion(models.Model):
         ECHEC_MOT_DE_PASSE = "echec_mot_de_passe", "Mot de passe incorrect"
         ECHEC_CODE = "echec_code", "Code incorrect"
         VERIFICATION = "verification", "Vérification demandée"
+        ECHEC_VISAGE = "echec_visage", "Visage non reconnu"
+
+    class Methode(models.TextChoices):
+        MOT_DE_PASSE = "mot_de_passe", "Mot de passe"
+        VISAGE = "visage", "Visage"
 
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name="connexions")
     date = models.DateTimeField(default=timezone.now, db_index=True)
@@ -118,6 +123,7 @@ class JournalConnexion(models.Model):
     score_risque = models.FloatField(null=True, blank=True)
     suspecte = models.BooleanField(default=False, db_index=True)
     motifs = models.JSONField(default=list, blank=True)
+    methode = models.CharField(max_length=20, choices=Methode.choices, default=Methode.MOT_DE_PASSE)
 
     class Meta:
         ordering = ["-date"]
@@ -125,3 +131,25 @@ class JournalConnexion(models.Model):
 
     def __str__(self):
         return f"{self.utilisateur} · {self.get_resultat_display()} · {self.date:%d/%m/%Y %H:%M}"
+
+
+class EmpreinteVisage(models.Model):
+    """
+    Connexion par le visage (facultative) : empreinte faciale d'un compte, calculée par `visage.py`.
+    Seul un vecteur de 128 nombres est conservé, chiffré (Fernet) : jamais la photo. L'empreinte ne
+    permet pas de reconstituer le visage. Supprimée avec le compte ou dès que l'utilisateur désactive
+    la fonction.
+    """
+
+    utilisateur = models.OneToOneField(Utilisateur, on_delete=models.CASCADE, related_name="visage")
+    empreinte = models.BinaryField()
+    date_activation = models.DateTimeField(default=timezone.now)
+    derniere_utilisation = models.DateTimeField(null=True, blank=True)
+    nombre_connexions = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "connexion par le visage"
+        verbose_name_plural = "connexions par le visage"
+
+    def __str__(self):
+        return f"Visage de {self.utilisateur}"

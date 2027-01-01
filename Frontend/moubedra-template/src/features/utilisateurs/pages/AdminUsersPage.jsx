@@ -76,7 +76,7 @@ export default function AdminUsersPage() {
       <PageHeader
         crumbs={['Plateforme', 'Utilisateurs']}
         title="Utilisateurs"
-        subtitle={resume ? `${formatNumber(resume.total)} comptes${resume.nouveaux_semaine ? ` · ${resume.nouveaux_semaine} nouveaux cette semaine` : ''}` : '…'}
+        subtitle={resume ? `${formatNumber(resume.total)} comptes${resume.nouveaux_semaine ? ` · ${resume.nouveaux_semaine} nouveau${resume.nouveaux_semaine > 1 ? 'x' : ''} cette semaine` : ''}` : '…'}
         actions={
           <Button variant="ghost" size="sm" icon={Download} onClick={() => toast('Export CSV en préparation')}>
             Exporter CSV

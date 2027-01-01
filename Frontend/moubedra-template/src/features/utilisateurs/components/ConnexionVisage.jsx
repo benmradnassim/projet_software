@@ -97,16 +97,16 @@ export default function ConnexionVisage() {
           <form onSubmit={commencer} noValidate>
             <ul className="visage-infos">
               <li>
-                <Check size={16} aria-hidden="true" /> Nous enregistrons une <b>empreinte chiffrée</b> de votre visage (128 nombres), <b>jamais la photo</b>.
+                <Check size={16} aria-hidden="true" /><span>Nous enregistrons une <b>empreinte chiffrée</b> de votre visage (128 nombres), <b>jamais la photo</b>.</span>
               </li>
               <li>
-                <Check size={16} aria-hidden="true" /> Elle ne fonctionne que sur un appareil où vous vous êtes déjà connecté·e avec votre mot de passe.
+                <Check size={16} aria-hidden="true" /><span>Elle ne fonctionne que sur un appareil où vous vous êtes déjà connecté·e avec votre mot de passe.</span>
               </li>
               <li>
-                <Check size={16} aria-hidden="true" /> À chaque connexion, il faudra tourner la tête du côté indiqué : une photo ne suffit pas.
+                <Check size={16} aria-hidden="true" /><span>À chaque connexion, il faudra tourner la tête du côté indiqué : une photo ne suffit pas.</span>
               </li>
               <li>
-                <Check size={16} aria-hidden="true" /> Vous pouvez la désactiver à tout moment : l’empreinte est alors supprimée.
+                <Check size={16} aria-hidden="true" /><span>Vous pouvez la désactiver à tout moment : l’empreinte est alors supprimée.</span>
               </li>
             </ul>
             {errs.images && (

@@ -83,8 +83,8 @@ export default function CameraVisage({ etapes, onTermine }) {
     <div className="camv">
       <div className={`camv-cadre ${etat}`}>
         <video ref={video} muted playsInline aria-hidden="true" />
-        {etat === 'capture' && <span key={index} className="camv-ovale" style={{ '--d': `${etape?.delai ?? 1800}ms` }} aria-hidden="true" />}
-        {flash > 0 && <span key={flash} className="camv-flash" aria-hidden="true" />}
+        {etat === 'capture' && <span key={`ovale-${index}`} className="camv-ovale" style={{ '--d': `${etape?.delai ?? 1800}ms` }} aria-hidden="true" />}
+        {flash > 0 && <span key={`flash-${flash}`} className="camv-flash" aria-hidden="true" />}
         {etat === 'demarrage' && <span className="camv-info">Ouverture de la caméra…</span>}
         {etat === 'erreur' && (
           <span className="camv-info err" role="alert">

@@ -88,7 +88,7 @@ class Phase21Tests(SimpleTestCase):
 
     def test_runner_persists_all_four_models_and_hashes_in_isolated_output(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "smart_participation"
+            root = Path(temporary).resolve() / "smart_participation"
             run_id = "run-phase21-test"
             output, manifest = run_phase21(root, run_id, seeds=(SEEDS[0],))
             self.assertEqual(output, root / "experimental" / "synthetic" / "phase2_1" / run_id)

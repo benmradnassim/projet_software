@@ -12,6 +12,7 @@ from api.components.campagne.models import Campagne
 from api.components.evenement.models import Evenement
 from api.components.participation_evenement.models import DemandeParticipationEvenement
 from api.components.provenance import DataProvenance
+from api.components.participation_intelligente.demo_models import artifact_status
 from api.components.participation_intelligente.demo import (
     DEMO_MARKER,
     PRIMARY_CITIZEN_EMAIL,
@@ -144,13 +145,18 @@ class SmartParticipationDemoImportTests(TestCase):
         self.assertTrue(response.data["synthetic"])
         self.assertFalse(any(module["production_active"] for module in response.data["modules"].values()))
         self.assertGreater(len(response.data["event_options"]), 0)
-        self.assertTrue(any(row["probability_present"] is not None
-                            for row in response.data["modules"]["attendance"]["predictions"]))
+        # Les modèles entraînés (backend/var/, non versionné) ne sont pas présents sur toutes
+        # les machines : sans eux, l'API renvoie des prédictions vides et reste utilisable.
+        modeles = artifact_status()
+        if modeles["attendance"]["available"]:
+            self.assertTrue(any(row["probability_present"] is not None
+                                for row in response.data["modules"]["attendance"]["predictions"]))
         self.assertTrue(all(" " in row["participant"]
                             for row in response.data["modules"]["attendance"]["predictions"]))
         self.assertTrue(response.data["modules"]["capacity"]["forecasts"])
         self.assertTrue(response.data["modules"]["qr_security"]["groups"])
-        self.assertGreater(response.data["modules"]["organizer_insights"]["pre_event_clusters"], 0)
+        if modeles["organizer_pre_event"]["available"]:
+            self.assertGreater(response.data["modules"]["organizer_insights"]["pre_event_clusters"], 0)
         event_id = response.data["event_options"][0]["id"]
         pointage = organizer_client.get(
             f"/api/participation-intelligente/evenements/{event_id}/pointage/"

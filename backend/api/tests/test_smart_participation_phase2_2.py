@@ -72,7 +72,7 @@ class Phase22Tests(SimpleTestCase):
 
     def test_runner_isolated_and_hashes_reloaded_artifacts_and_detached_manifest(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "smart_participation"
+            root = Path(temporary).resolve() / "smart_participation"
             run_id = "run-phase22-test"
             output, manifest = run_phase22(root, run_id, seeds=(SEEDS[0],))
             self.assertEqual(output, root / "experimental" / "synthetic" / "phase2_2" / run_id)

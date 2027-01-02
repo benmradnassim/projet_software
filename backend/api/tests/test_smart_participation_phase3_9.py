@@ -50,7 +50,7 @@ class Phase39Tests(SimpleTestCase):
 
     def test_runner_writes_only_new_synthetic_run_with_verified_hashes(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "smart_participation"
+            root = Path(temporary).resolve() / "smart_participation"
             output, manifest = run_phase39(root, "run-phase39-test", seeds=(SEEDS[0],))
             self.assertEqual(output, root / "experimental" / "synthetic" / "phase3_9" / "run-phase39-test")
             self.assertFalse(manifest["activation_allowed"])

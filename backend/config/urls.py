@@ -2,6 +2,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic.base import RedirectView
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
@@ -39,6 +40,7 @@ router.register("participations/evenements", DemandeParticipationEvenementViewSe
 router.register("demandes-organisateur", DemandeOrganisateurViewSet)
 router.register("signalements", SignalementViewSet, basename="signalement")
 urlpatterns = [
+    path("", RedirectView.as_view(url="/api/", permanent=False), name="home"),
     path("admin/", admin.site.urls),
     path("api/health/", health, name="health"),
     path("api/auth/inscription/", register, name="register"),

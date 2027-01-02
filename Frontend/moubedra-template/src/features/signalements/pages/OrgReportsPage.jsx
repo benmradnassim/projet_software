@@ -3,11 +3,11 @@ import { Image, Search, RotateCcw } from 'lucide-react';
 
 import { Badge, Button, PageHeader, Panel, SkeletonList, useToast } from '../../../design/components';
 import { useApi } from '../../../lib/useApi';
-import { listSignalementsOrganisateur, repondreSignalement } from '../api';
 import ReportItem from '../components/ReportItem';
 import DetailSignalement from '../components/DetailSignalement';
 import '../signalements.css';
 import { listSignalementsOrganisateur, repondreSignalement, remplacerPhoto } from '../api';
+
 const ITEMS_PER_PAGE = 10;
 
 const TYPES = {

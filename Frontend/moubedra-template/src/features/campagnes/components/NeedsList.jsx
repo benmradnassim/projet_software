@@ -22,17 +22,35 @@ export default function NeedsList({ besoins, quantites, onChange }) {
           </span>
           <div>
             <b>{it.libelle}</b>
-            <small>
-              {it.recu} / {it.objectif} reçus · {it.precision}
-            </small>
-            <ProgressBar value={percent(it.recu, it.objectif)} tone="warm" height={6} label={`${it.libelle} : ${it.recu} reçus sur ${it.objectif}`} />
+            {besoins.suiviReceptions === false ? (
+  <small>Quantité demandée · {it.objectif}</small>
+) : (
+  <>
+    <small>
+      {it.recu} / {it.objectif} reçus · {it.precision}
+    </small>
+    <ProgressBar
+      value={percent(it.recu, it.objectif)}
+      tone="warm"
+      height={6}
+      label={`${it.libelle} : ${it.recu} reçus sur ${it.objectif}`}
+    />
+  </>
+)}
           </div>
           {selectable ? (
             <Stepper value={quantites[k] || 0} onChange={(v) => onChange(k, v)} label={it.libelle} />
           ) : (
-            <b className="left" aria-label={`${it.objectif - it.recu} manquants`}>
-              {it.objectif - it.recu}
-            </b>
+        <b
+  className="left"
+  aria-label={
+    besoins.suiviReceptions === false
+      ? `${it.objectif} demandés`
+      : `${it.objectif - it.recu} manquants`
+  }
+>
+  {it.objectif - it.recu}
+</b>
           )}
         </div>
       ))}

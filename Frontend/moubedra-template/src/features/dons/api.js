@@ -1,8 +1,14 @@
 /**
  * API du module Dons (argent + matériel).
- * Données fictives de même forme que DonSerializer ; le don matériel n'a pas encore de modèle côté back.
+ *
+ * Dons en argent branchés sur le back quand VITE_DEMO=false (backend/api/components/don, travail de May) :
+ *   POST /api/dons/                     { campagne, montant, mode_paiement } -> don « en attente »
+ *   GET  /api/dons/?perimetre=mes       mes dons · ?perimetre=recus : dons reçus sur mes campagnes
+ *   POST /api/dons/<id>/annuler/        le donateur annule un don en attente
+ *   POST /api/dons/<id>/verifier/       { statut: 'confirme' | 'refuse' } par l'organisateur
+ * Le don matériel n'a pas encore de modèle côté back : il reste en données fictives.
  */
-import { api, unwrapList } from '../../lib/api'; // eslint-disable-line no-unused-vars
+import { IS_DEMO, api, unwrapList } from '../../lib/api';
 import { mockResponse, nextId } from '../../lib/mock';
 import {
   CRENEAUX,
@@ -27,7 +33,9 @@ export const getCreneaux = () => CRENEAUX;
 
 /** payload : { campagne, montant, mode_paiement, anonyme, recurrent, frais } */
 export function creerDon(payload) {
-  // TODO(API): remplacer par POST /api/dons/ { campagne, montant, mode_paiement } — voir backend/api/components/don
+  if (!IS_DEMO) {
+    return api.post('/dons/', { campagne: payload.campagne, montant: Number(payload.montant).toFixed(3), mode_paiement: payload.mode_paiement });
+  }
   const don = {
     id: nextId(),
     donateur: 1,
@@ -43,14 +51,32 @@ export function creerDon(payload) {
   return mockResponse(don, 1100);
 }
 
-export function listMesDons() {
-  // TODO(API): remplacer par GET /api/dons/ — voir backend/api/components/don (le back filtre sur l'utilisateur connecté)
-  return mockResponse(mesDons);
+export async function listMesDons() {
+  if (IS_DEMO) return mockResponse(mesDons);
+  return unwrapList(await api.get('/dons/', { params: { perimetre: 'mes' } }));
 }
 
-export function getResumeMesDons() {
-  // TODO(API): à calculer depuis GET /api/dons/ — voir backend/api/components/don
-  return mockResponse(RESUME_MES_DONS, 80);
+/** Résumé calculé depuis mes dons : total confirmé de l'année, nombre de dons, de campagnes et de reçus. */
+export async function getResumeMesDons() {
+  if (IS_DEMO) return mockResponse(RESUME_MES_DONS, 80);
+  const dons = await listMesDons();
+  const annee = new Date().getFullYear();
+  const confirmes = dons.filter((d) => d.statut === 'confirme');
+  return {
+    total_annee: confirmes.filter((d) => new Date(d.date_don).getFullYear() === annee).reduce((t, d) => t + Number(d.montant), 0),
+    nb_dons: dons.filter((d) => d.statut !== 'annule').length,
+    nb_campagnes: new Set(dons.map((d) => d.campagne)).size,
+    nb_recus: confirmes.length,
+  };
+}
+
+/** Le donateur annule un don encore en attente. */
+export function annulerDon(id) {
+  if (IS_DEMO) {
+    mesDons = mesDons.map((d) => (d.id === id ? { ...d, statut: 'annule' } : d));
+    return mockResponse({ id, statut: 'annule' }, 300);
+  }
+  return api.post(`/dons/${id}/annuler/`, {});
 }
 
 /** Derniers donateurs d'une campagne. */
@@ -76,23 +102,33 @@ export function listMesDonsMateriels() {
 
 /* ---------- espace organisateur ---------- */
 
-export function listDonsRecus() {
-  // TODO(API): remplacer par GET /api/dons/?campagne__organisateur=<moi> — voir backend/api/components/don
-  return mockResponse(donsRecus);
+export async function listDonsRecus() {
+  if (IS_DEMO) return mockResponse(donsRecus);
+  return unwrapList(await api.get('/dons/', { params: { perimetre: 'recus' } }));
 }
 
-export function getResumeDonsRecus() {
-  // TODO(API): agrégats à calculer depuis GET /api/dons/ — voir backend/api/components/don
-  return mockResponse(RESUME_DONS_RECUS, 80);
+/** Collecte confirmée et dons à vérifier calculés depuis le back ; les chiffres matériels restent fictifs. */
+export async function getResumeDonsRecus() {
+  if (IS_DEMO) return mockResponse(RESUME_DONS_RECUS, 80);
+  const dons = await listDonsRecus();
+  return {
+    ...RESUME_DONS_RECUS,
+    collecte: dons.filter((d) => d.statut === 'confirme').reduce((t, d) => t + Number(d.montant), 0),
+    d17_a_verifier: dons.filter((d) => d.statut === 'en_attente').length,
+  };
 }
 
-/** Confirme un paiement D17 reçu. */
-export function confirmerDon(id) {
-  // TODO(API): remplacer par PATCH /api/dons/<id>/ { statut: 'confirme' } — voir backend/api/components/don
-  //   (`statut` est en lecture seule : utiliser POST /api/dons/<id>/verifier/ annoncé dans backend/README.md)
-  donsRecus = donsRecus.map((d) => (d.id === id ? { ...d, statut: 'confirme' } : d));
-  return mockResponse({ id, statut: 'confirme' }, 300);
+/** L'organisateur confirme (décision 'confirme') ou refuse ('refuse') un don en attente. */
+export function verifierDon(id, decision) {
+  if (IS_DEMO) {
+    donsRecus = donsRecus.map((d) => (d.id === id ? { ...d, statut: decision } : d));
+    return mockResponse({ id, statut: decision }, 300);
+  }
+  return api.post(`/dons/${id}/verifier/`, { statut: decision });
 }
+
+/** Confirme un paiement reçu (raccourci de verifierDon). */
+export const confirmerDon = (id) => verifierDon(id, 'confirme');
 
 export function listDepotsAttendus() {
   // TODO(API): pas encore d'endpoint — voir creerDonMateriel

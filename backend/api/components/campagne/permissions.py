@@ -33,6 +33,8 @@ class CampagnePermission(BasePermission):
         if user.role == "organisateur":
             return view.action in [
                 "create",
+                "comparer",
+                "suggerer_besoins",
                 "update",
                 "partial_update",
                 "destroy",

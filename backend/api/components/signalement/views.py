@@ -46,10 +46,7 @@ class SignalementViewSet(viewsets.ModelViewSet):
         if signalement.declarant_id != request.user.id:
             raise PermissionDenied("Vous ne pouvez annuler que vos signalements.")
         if signalement.statut != Signalement.Statut.EN_ATTENTE:
-            return Response(
-                {"detail": "Ce signalement est déjà pris en charge."},
-                status=status.HTTP_409_CONFLICT,
-            )
+            raise PermissionDenied("Ce signalement est déjà pris en charge.")
         return super().destroy(request, *args, **kwargs)
 
     # PUT et PATCH sur /signalements/<id>/ sont interdits
